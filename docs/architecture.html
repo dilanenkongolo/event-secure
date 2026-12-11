@@ -85,7 +85,7 @@ pre,.scroll{overflow-x:auto}.scroll a{flex:none}html{scroll-padding-top:72px}
 <header class="band hero"><div class="wrap">
 <h1>EVENT SECURE : architecture définitive</h1>
 <p class="lead">Billets <strong>nominatifs</strong> dont le QR Code statique porte un jeton <strong>signé Ed25519</strong>, validés <strong>en ligne et une seule fois</strong> par une écriture atomique. Les paiements Mobile Money et carte passent par <strong>CinetPay</strong>, derrière une interface qui permet d'ajouter ou de remplacer le prestataire.</p>
-<p class="meta">Master 2 Sécurité informatique · République démocratique du Congo · Next.js / React · Laravel + Sanctum · PostgreSQL · API REST · Version 2 : décisions validées, avant développement</p>
+<p class="meta">Master 2 Sécurité informatique · République démocratique du Congo · Next.js 16 / React · Laravel 13 + Sanctum · PostgreSQL 16 · API REST · Version 2.1 : décisions validées, infrastructure en place</p>
 <div class="hero-fig" role="img" aria-label="Schéma d'architecture en couches">
 <svg viewBox="0 0 1000 420" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e6f5c8"/></marker>
@@ -143,7 +143,8 @@ pre,.scroll{overflow-x:auto}.scroll a{flex:none}html{scroll-padding-top:72px}
 <tr><td>Domaines</td><td><code>app.</code> et <code>api.</code> sous un même domaine</td><td>Requis par le mode cookie de Sanctum, CORS restreint à <code>app.</code></td></tr>
 <tr><td>Asynchrone</td><td>Queues Redis + Horizon</td><td>PDF, e-mails, SMS et réconciliation hors de la requête HTTP</td></tr>
 <tr><td>Paiement</td><td>Pattern Strategy + registre de passerelles</td><td>Ajouter un prestataire = écrire un adaptateur et une configuration</td></tr>
-<tr><td>Déploiement</td><td>Docker Compose : nginx, next, php-fpm, worker, scheduler, postgres, redis</td><td>Reproductible pour la démonstration et la soutenance</td></tr>
+<tr><td>Versions</td><td>Laravel 13, Next.js 16, PostgreSQL 16, Redis 7, PHP 8.3</td><td>Laravel 13 remplace Laravel 11, qui ne reçoit plus de correctifs de sécurité depuis mars 2026 (OWASP A06)</td></tr>
+<tr><td>Déploiement</td><td>Docker Compose : nginx, php-fpm, worker, scheduler, postgres, redis. En développement, Next.js tourne sur la machine hôte (<code>npm run dev</code>) derrière nginx</td><td>Reproductible pour la démonstration et la soutenance ; <code>next dev</code> en conteneur sous Windows est trop gourmand en mémoire</td></tr>
 </tbody></table></div>
 <div id="d-deploy"></div>
 <div id="d-comp"></div>
@@ -314,7 +315,7 @@ payload = {
 <h2>Organisation des dossiers</h2>
 <button class="btn copy" id="cp" type="button">Copier</button>
 <pre id="tree">event-secure/
-├── backend/                              # Laravel 11 – API REST
+├── backend/                              # Laravel 13 – API REST
 │   ├── app/
 │   │   ├── Enums/                        # OrderStatus, PaymentStatus, TicketStatus, ScanResult, Currency
 │   │   ├── Events/  Listeners/           # PaymentSucceeded → IssueTickets → SendTickets
@@ -346,7 +347,7 @@ payload = {
 │   ├── routes/    api.php  console.php
 │   └── tests/     Unit/  Feature/  Security/  Concurrency/
 │
-├── frontend/                             # Next.js (App Router, TypeScript)
+├── frontend/                             # Next.js 16 (App Router, TypeScript)
 │   ├── src/
 │   │   ├── app/
 │   │   │   ├── (public)/                 # accueil, événements, détail
@@ -359,7 +360,7 @@ payload = {
 │   │   ├── features/                     # catalog, checkout, tickets, scan
 │   │   ├── lib/                          # api-client (CSRF), auth, schémas Zod
 │   │   ├── hooks/   types/
-│   │   └── middleware.ts                 # redirections selon la session et le rôle
+│   │   └── proxy.ts                      # redirections selon la session et le rôle, CSP à nonce
 │   ├── tests/  e2e/ (Playwright)
 │   └── next.config.js                    # en-têtes de sécurité, CSP
 │
@@ -380,7 +381,7 @@ payload = {
 </div></section>
 </main>
 
-<footer class="band"><div class="wrap">EVENT SECURE · Dossier d'architecture technique, version 2 (décisions validées) · décembre 2026</div></footer>
+<footer class="band"><div class="wrap">EVENT SECURE · Dossier d'architecture technique, version 2.1 (décisions validées, versions mises à jour) · décembre 2026</div></footer>
 
 <script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
 <script>{
