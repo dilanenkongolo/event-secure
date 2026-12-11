@@ -1,0 +1,959 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVENT SECURE – Architecture</title>
+<meta name="claude:search" content="Dossier d'architecture technique définitive d'une plateforme de billetterie électronique pour la RDC : billets nominatifs à QR Code signé, contrôle en ligne, paiements Mobile Money et carte via CinetPay. On y lit les décisions, les diagrammes UML (cas d'utilisation, séquences, états, classes, déploiement), le modèle de données, le fonctionnement de chaque module, la sécurité OWASP, les tests et l'arborescence. Présentation de type dossier technique avec schémas, tableaux et sources Mermaid copiables.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400&display=swap" rel="stylesheet">
+<style>
+/* VOICE: dossier technique définitif, sobre, pour un jury de Master sécurité.
+   IDEA: un plan de réseau — composants comme stations, flux comme lignes.
+   PICTURE: schéma d'architecture en couches ; puis diagrammes UML rendus.
+   COLOUR and TYPE: vert profond #00463c, lime-blanc, corail pour les menaces ; Inter Tight + Inter.
+   LAYOUT: bandeau vert avec conclusion + schéma + chiffres, puis sections titrées, tableaux réglés. */
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0f1513);--ink:light-dark(#0f1f1b,#e6efec);--mut:light-dark(#4d615b,#9fb3ad);
+--line:light-dark(#d7e2de,#26332f);--soft:light-dark(#f2f7f4,#16201d);
+--g:#00463c;--lime:#e6f5c8;--coral:#ff6f59;--acc:light-dark(#00695a,#8fd6b8)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0}
+h1{font-size:clamp(32px,5vw,52px);font-weight:700}
+h2{font-size:clamp(24px,3vw,32px);margin-bottom:14px}
+h3{font-size:19px;margin:24px 0 8px}
+p{max-width:72ch;margin:0 0 12px}
+ul{padding-left:20px}li{margin-bottom:4px}
+.hero{background:var(--g);color:#fff}
+.hero .lead{color:var(--lime);font-size:18px;max-width:66ch;margin-top:14px}
+.hero .meta{color:#b9d8cd;font-size:14px;margin-top:8px}
+.hero-fig{margin-top:26px;background:#0a3a32;border-radius:14px;padding:12px}
+.hero-fig svg{width:100%;height:auto;display:block}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr));border-top:1px solid #2f6f60;margin-top:22px}
+.figs div{padding:14px 12px 4px 0}
+.figs b{display:block;font:700 clamp(24px,3vw,32px)/1 "Inter Tight",sans-serif;color:#fff}
+.figs span{font-size:14px;color:#b9d8cd}
+nav.scroll{display:flex;gap:4px;padding:8px max(5vw,16px);border-bottom:1px solid var(--line);background:var(--bg);white-space:nowrap}
+nav.scroll a{flex:none;color:var(--ink);text-decoration:none;font-size:14px;padding:10px 11px;border-radius:8px}
+nav.scroll a:hover,nav.scroll a:focus-visible{background:var(--soft);outline:2px solid var(--acc)}
+@media(min-width:900px){nav.scroll{position:sticky;top:0;z-index:5}}
+section{border-bottom:1px solid var(--line)}
+table{width:100%;border-collapse:collapse;font-size:15px;margin:10px 0 6px}
+th{text-align:left;font-weight:600;border-bottom:2px solid var(--ink);padding:8px 10px;vertical-align:bottom}
+td{border-bottom:1px solid var(--line);padding:9px 10px;vertical-align:top}
+td:first-child{font-weight:600}
+td.c,th.c{text-align:center}
+code,.mono{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:13.5px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:16px;font:13px/1.5 "JetBrains Mono",ui-monospace,monospace;margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px;margin-top:12px}
+.card{border:1px solid var(--line);border-radius:12px;padding:16px 18px;background:var(--soft)}
+.card h3{margin-top:0}
+.card ul{margin:6px 0 0}
+.mod{border:1px solid var(--line);border-radius:12px;margin:12px 0;background:var(--bg)}
+.mod summary{cursor:pointer;padding:14px 18px;font:600 18px "Inter Tight",sans-serif;list-style:none;display:flex;gap:12px;align-items:baseline;min-height:44px}
+.mod summary::-webkit-details-marker{display:none}
+.mod summary::before{content:"+";color:var(--acc);font-weight:700;width:14px}
+.mod[open] summary::before{content:"–"}
+.mod summary small{font:400 14px Inter,sans-serif;color:var(--mut)}
+.mod .body{padding:0 18px 16px 44px}
+.mod dl{display:grid;grid-template-columns:150px minmax(0,1fr);gap:6px 16px;margin:0}
+.mod dt{font-weight:600;color:var(--mut);font-size:14px;padding-top:2px}
+.mod dd{margin:0}
+@media(max-width:600px){.mod dl{grid-template-columns:1fr}.mod .body{padding-left:18px}}
+.note{border-left:4px solid var(--coral);background:var(--soft);padding:12px 16px;border-radius:0 10px 10px 0;margin:14px 0;max-width:84ch}
+.ok{border-left-color:var(--acc)}
+.tag{display:inline-block;font-size:12.5px;padding:2px 8px;border-radius:99px;background:var(--lime);color:#123;white-space:nowrap}
+.dia{border:1px solid var(--line);border-radius:12px;margin:14px 0 22px;background:var(--bg)}
+.dia header{display:flex;justify-content:space-between;align-items:center;gap:10px;padding:10px 14px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.dia header h3{margin:0;font-size:17px}
+.dia .out{overflow-x:auto;padding:16px;text-align:center;min-height:120px}
+.dia .out svg{max-width:100%;height:auto}
+.dia .wait{color:var(--mut);font-size:14px}
+.btn{font:500 14px Inter,sans-serif;min-height:40px;padding:8px 14px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--ink);cursor:pointer}
+.btn:focus-visible{outline:2px solid var(--acc)}
+.copy{float:right}
+footer{color:var(--mut);font-size:14px}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}html{scroll-padding-top:72px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;font-weight:600;color:var(--mut)}.stack td:empty{display:none}}
+</style><script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script></head>
+<body>
+
+<header class="band hero"><div class="wrap">
+<h1>EVENT SECURE : architecture définitive</h1>
+<p class="lead">Billets <strong>nominatifs</strong> dont le QR Code statique porte un jeton <strong>signé Ed25519</strong>, validés <strong>en ligne et une seule fois</strong> par une écriture atomique. Les paiements Mobile Money et carte passent par <strong>CinetPay</strong>, derrière une interface qui permet d'ajouter ou de remplacer le prestataire.</p>
+<p class="meta">Master 2 Sécurité informatique · République démocratique du Congo · Next.js / React · Laravel + Sanctum · PostgreSQL · API REST · Version 2 : décisions validées, avant développement</p>
+<div class="hero-fig" role="img" aria-label="Schéma d'architecture en couches">
+<svg viewBox="0 0 1000 420" xmlns="http://www.w3.org/2000/svg" font-family="Inter, sans-serif">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10z" fill="#e6f5c8"/></marker>
+<linearGradient id="bx" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#11604f"/><stop offset="1" stop-color="#0b4a3e"/></linearGradient></defs>
+<g fill="none" stroke="#e6f5c8" stroke-width="2" marker-end="url(#a)">
+<path d="M150 90H222"/><path d="M372 90H444"/><path d="M620 125V180"/><path d="M560 125L470 180"/><path d="M680 125L770 180"/>
+<path d="M620 245V290" stroke-dasharray="5 5"/><path d="M780 80H842"/><path d="M842 105H780" stroke-dasharray="5 5"/>
+</g>
+<g font-size="14" fill="#fff">
+<rect x="20" y="50" width="130" height="80" rx="12" fill="url(#bx)" stroke="#6fb59f"/><text x="85" y="84" text-anchor="middle" font-weight="700">Navigateur</text><text x="85" y="104" text-anchor="middle" font-size="12" fill="#cfe6dd">client · agent</text>
+<rect x="222" y="50" width="150" height="80" rx="12" fill="url(#bx)" stroke="#6fb59f"/><text x="297" y="84" text-anchor="middle" font-weight="700">Next.js</text><text x="297" y="104" text-anchor="middle" font-size="12" fill="#cfe6dd">SSR · React</text>
+<rect x="444" y="40" width="336" height="85" rx="12" fill="#e6f5c8"/><text x="612" y="76" text-anchor="middle" font-weight="700" fill="#00463c" font-size="17">API Laravel /api/v1</text><text x="612" y="100" text-anchor="middle" font-size="12" fill="#00463c">Sanctum · Policies · Services · Webhooks</text>
+<rect x="842" y="50" width="140" height="80" rx="12" fill="#ff6f59"/><text x="912" y="80" text-anchor="middle" font-weight="700" fill="#2a0d07">CinetPay</text><text x="912" y="98" text-anchor="middle" font-size="11.5" fill="#2a0d07">Mobile Money</text><text x="912" y="114" text-anchor="middle" font-size="11.5" fill="#2a0d07">Visa · Mastercard</text>
+<rect x="380" y="180" width="170" height="65" rx="12" fill="url(#bx)" stroke="#6fb59f"/><text x="465" y="218" text-anchor="middle" font-weight="700">PostgreSQL</text>
+<rect x="560" y="180" width="120" height="65" rx="12" fill="url(#bx)" stroke="#6fb59f"/><text x="620" y="210" text-anchor="middle" font-weight="700">Redis</text><text x="620" y="228" text-anchor="middle" font-size="12" fill="#cfe6dd">cache · verrous</text>
+<rect x="700" y="180" width="160" height="65" rx="12" fill="url(#bx)" stroke="#6fb59f"/><text x="780" y="210" text-anchor="middle" font-weight="700">Workers</text><text x="780" y="228" text-anchor="middle" font-size="12" fill="#cfe6dd">PDF · mails · SMS</text>
+<rect x="470" y="290" width="300" height="60" rx="12" fill="none" stroke="#6fb59f" stroke-dasharray="5 5"/><text x="620" y="325" text-anchor="middle" font-size="13" fill="#cfe6dd">Stockage privé (PDF) · Service e-mail / SMS</text>
+<text x="20" y="395" font-size="12.5" fill="#b9d8cd">HTTPS / TLS de bout en bout · Nginx en reverse proxy · webhook CinetPay → API (trait plein), vérification serveur à serveur (pointillé)</text>
+</g></svg></div>
+<div class="figs">
+<div><b>6</b><span>moyens de paiement visés</span></div>
+<div><b>2</b><span>devises : CDF et USD</span></div>
+<div><b>1</b><span>seule validation possible par billet</span></div>
+<div><b>11</b><span>modules métier</span></div>
+<div><b>11</b><span>diagrammes UML et ER</span></div>
+</div>
+</div></header>
+
+<nav class="scroll" aria-label="Sections">
+<a href="#decisions">Décisions</a><a href="#archi">Architecture</a><a href="#acteurs">Acteurs et rôles</a><a href="#modules">Modules</a><a href="#paiement">Paiement CinetPay</a><a href="#billet">Billet et QR</a><a href="#uml">Diagrammes UML</a><a href="#donnees">Données</a><a href="#api">API</a><a href="#securite">Sécurité</a><a href="#tests">Tests</a><a href="#risques">Risques</a><a href="#dossiers">Dossiers</a><a href="#perspectives">Perspectives</a>
+</nav>
+
+<main>
+<section id="decisions" class="band"><div class="wrap">
+<h2>Décisions validées et leur effet sur l'architecture</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Sujet</th><th>Décision</th><th>Conséquence technique</th></tr></thead><tbody>
+<tr><td>Zone</td><td>République démocratique du Congo</td><td>Interface en français, numéros au format +243, fuseau Africa/Kinshasa, montants en CDF ou USD</td></tr>
+<tr><td>Prestataire</td><td>CinetPay (sandbox pendant le développement)</td><td>Adaptateur <code>CinetPayGateway</code> derrière <code>PaymentGatewayInterface</code> ; clés par environnement ; un <code>FakeGateway</code> pour les tests automatisés</td></tr>
+<tr><td>Moyens</td><td>Orange Money, Airtel Money, M-Pesa, Africell (Afrimoney), Visa, Mastercard</td><td>Table <code>payment_methods</code> activable par l'admin : un moyen indisponible chez CinetPay est désactivé sans toucher au code</td></tr>
+<tr><td>Devises</td><td>CDF et USD, sous réserve CinetPay</td><td>Devise fixée par type de billet ; une commande ne mélange pas deux devises ; table de compatibilité moyen × devise</td></tr>
+<tr><td>Contrôle</td><td>Exclusivement en ligne (V1)</td><td>Aucune clé ni liste de billets sur le téléphone ; tout verdict vient du serveur ; écran d'erreur clair en cas de coupure réseau</td></tr>
+<tr><td>QR Code</td><td>Statique, jeton cryptographiquement sécurisé</td><td>Jeton signé Ed25519 + nonce aléatoire de 256 bits dont seule l'empreinte est stockée</td></tr>
+<tr><td>Garanties</td><td>Ni falsification, ni duplication, ni réutilisation, ni double validation simultanée</td><td>Signature, usage unique, <code>UPDATE … WHERE status = 'VALID'</code> atomique, index unique partiel sur les scans acceptés</td></tr>
+<tr><td>QR dynamique</td><td>Hors V1</td><td>Présenté en perspective ; le champ <code>v</code> du jeton permet d'introduire un format v2</td></tr>
+<tr><td>Billets</td><td>Nominatifs</td><td>Nom saisi par billet au moment de l'achat, figé à l'émission, affiché à l'agent lors du scan</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section id="archi" class="band"><div class="wrap">
+<h2>Architecture définitive : un frontend, une API, une base</h2>
+<p>Trois couches découplées. <strong>Next.js</strong> sert le site public, les espaces Client, Organisateur et Administrateur, et l'écran de contrôle des agents. <strong>Laravel</strong> porte toute la logique métier et l'unique accès aux données. <strong>PostgreSQL</strong> garantit l'intégrité (transactions, verrous, contraintes). <strong>Redis</strong> sert au cache, au rate limiting, aux verrous courts et aux files d'attente.</p>
+<div class="scroll"><table class="stack"><thead><tr><th>Choix</th><th>Retenu</th><th>Raison</th></tr></thead><tbody>
+<tr><td>Auth du frontend</td><td>Sanctum, mode cookie (SPA) + jeton CSRF</td><td>Aucun jeton accessible au JavaScript : un XSS ne peut pas le voler</td></tr>
+<tr><td>Auth des agents</td><td>Même session cookie, rôle <code>controller</code>, affectation par événement</td><td>Le contrôle étant en ligne, inutile de distribuer des jetons d'appareil en V1</td></tr>
+<tr><td>Domaines</td><td><code>app.</code> et <code>api.</code> sous un même domaine</td><td>Requis par le mode cookie de Sanctum, CORS restreint à <code>app.</code></td></tr>
+<tr><td>Asynchrone</td><td>Queues Redis + Horizon</td><td>PDF, e-mails, SMS et réconciliation hors de la requête HTTP</td></tr>
+<tr><td>Paiement</td><td>Pattern Strategy + registre de passerelles</td><td>Ajouter un prestataire = écrire un adaptateur et une configuration</td></tr>
+<tr><td>Déploiement</td><td>Docker Compose : nginx, next, php-fpm, worker, scheduler, postgres, redis</td><td>Reproductible pour la démonstration et la soutenance</td></tr>
+</tbody></table></div>
+<div id="d-deploy"></div>
+<div id="d-comp"></div>
+</div></section>
+
+<section id="acteurs" class="band"><div class="wrap">
+<h2>Acteurs, cas d'utilisation et permissions</h2>
+<p>Cinq acteurs humains et trois acteurs systèmes : CinetPay, le service e-mail / SMS et le planificateur.</p>
+<div id="d-uc"></div>
+<h3>Matrice des permissions</h3>
+<div class="scroll"><table><thead><tr><th>Permission</th><th class="c">Visiteur</th><th class="c">Client</th><th class="c">Organisateur</th><th class="c">Agent</th><th class="c">Admin</th></tr></thead><tbody id="perm"></tbody></table></div>
+<p style="font-size:14px;color:var(--mut)">● autorisé · ◐ limité à ses propres ressources (vérifié par une Policy) · vide = refusé (HTTP 403).</p>
+</div></section>
+
+<section id="modules" class="band"><div class="wrap">
+<h2>Fonctionnement détaillé des onze modules</h2>
+<p>Chaque module correspond à un dossier de <code>Services/</code>, à ses contrôleurs, ses Policies et ses tests. Ouvrez un module pour lire son rôle, ses règles, ses routes et ses protections.</p>
+<div id="mods"></div>
+</div></section>
+
+<section id="paiement" class="band"><div class="wrap">
+<h2>Paiement via CinetPay : le serveur seul confirme</h2>
+<div class="grid">
+<div class="card"><h3>Abstraction</h3><ul>
+<li><code>PaymentGatewayInterface</code> : <code>initiate()</code>, <code>verifyNotification()</code>, <code>fetchStatus()</code>, <code>refund()</code></li>
+<li><code>CinetPayGateway</code> (V1), <code>FakeGateway</code> (tests), tout futur prestataire</li>
+<li><code>GatewayRegistry</code> choisit l'adaptateur par configuration</li>
+<li>Statuts du prestataire traduits vers nos statuts internes</li></ul></div>
+<div class="card"><h3>Initialisation</h3><ul>
+<li><code>transaction_id</code> unique généré par nous (référence de paiement)</li>
+<li>Montant <strong>recalculé côté serveur</strong> depuis la commande</li>
+<li>Canal : Mobile Money, carte ou tous</li>
+<li><code>notify_url</code> (webhook) et <code>return_url</code> (retour navigateur)</li>
+<li>Pour la carte, informations client exigées par CinetPay</li></ul></div>
+<div class="card"><h3>Confirmation</h3><ul>
+<li>Webhook reçu, brut journalisé dans <code>payment_events</code></li>
+<li>Vérification du jeton HMAC SHA-256 de l'en-tête de notification</li>
+<li><strong>Appel de vérification serveur à serveur</strong> du statut</li>
+<li>Montant, devise et site_id comparés à la commande</li>
+<li>Traitement idempotent, sous verrou, dans une transaction</li></ul></div>
+<div class="card"><h3>Filets de sécurité</h3><ul>
+<li>Le <code>return_url</code> n'affiche qu'un état « en cours de vérification »</li>
+<li>Job de relance : vérifie les paiements PENDING sans notification</li>
+<li>Réconciliation quotidienne avec le relevé CinetPay</li>
+<li>Paiement arrivé après expiration de la commande : remboursement ou réémission si les places restent disponibles</li></ul></div>
+</div>
+<div class="note"><strong>À confirmer auprès de CinetPay avant de coder.</strong> Disponibilité effective en RDC d'Orange Money, Airtel Money, M-Pesa et Africell ; devises acceptées par moyen (CDF, USD), en particulier pour la carte ; règles d'arrondi des montants ; nom exact des champs et de l'en-tête signé de la notification ; existence d'un vrai mode sandbox ou de numéros de test. Le <code>FakeGateway</code> rend les tests indépendants de ces réponses.</div>
+<h3>Correspondance des statuts</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Statut CinetPay (vérification)</th><th>Statut interne du paiement</th><th>Effet sur la commande</th></tr></thead><tbody>
+<tr><td><code>ACCEPTED</code></td><td><code>SUCCEEDED</code></td><td>PAID puis émission des billets</td></tr>
+<tr><td><code>REFUSED</code>, échec</td><td><code>FAILED</code></td><td>Reste PENDING jusqu'à expiration ; le client peut réessayer</td></tr>
+<tr><td>En attente du client</td><td><code>PENDING</code></td><td>Inchangée ; relance planifiée</td></tr>
+<tr><td>Montant ou devise différents</td><td><code>DISPUTED</code></td><td>Bloquée, alerte administrateur, aucune émission</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section id="billet" class="band"><div class="wrap">
+<h2>Le billet nominatif et son QR Code statique</h2>
+<div class="grid">
+<div class="card"><h3>Contenu du jeton</h3>
+<pre>EVS1.&lt;payload base64url&gt;.&lt;signature base64url&gt;
+
+payload = {
+  "v":   1,            version du format
+  "kid": "2026-12",    clé de signature utilisée
+  "tid": "uuid",       billet
+  "eid": "uuid",       événement
+  "n":   "256 bits",   nonce aléatoire (CSPRNG)
+  "iat": 1765360000    date d'émission
+}</pre>
+<p style="font-size:14px">Signature Ed25519 (libsodium, natif en PHP). Aucune donnée personnelle dans le QR.</p></div>
+<div class="card"><h3>Pourquoi c'est infalsifiable et non réutilisable</h3><ul>
+<li><strong>Falsification</strong> : sans la clé privée, impossible de produire une signature valide</li>
+<li><strong>Jeton deviné</strong> : nonce de 256 bits, seule son empreinte SHA-256 est en base</li>
+<li><strong>Duplication</strong> : la copie est identique, mais le billet ne passe qu'une fois</li>
+<li><strong>Réutilisation</strong> : statut <code>USED</code> définitif</li>
+<li><strong>Deux agents en même temps</strong> : une seule des deux écritures atomiques réussit</li>
+<li><strong>Fuite de la base</strong> : les empreintes ne permettent pas de recréer les QR</li></ul></div>
+<div class="card"><h3>Mentions imprimées sur le billet</h3><ul>
+<li>Nom du participant</li><li>Référence du billet (ex. <code>EVS-7K4Q-9M2X</code>)</li><li>Événement et lieu</li><li>Date et heure</li><li>Catégorie (VIP, Standard…)</li><li>QR Code</li></ul>
+<p style="font-size:14px;margin-top:8px">PDF généré par un worker, stocké sur un disque privé, téléchargé par une URL signée à durée limitée réservée au propriétaire.</p></div>
+</div>
+<h3>Verdicts possibles au scan</h3>
+<div class="scroll"><table class="stack"><thead><tr><th>Verdict</th><th>Condition</th><th>Affichage agent</th></tr></thead><tbody>
+<tr><td><code>ACCEPTED</code></td><td>Signature valide, billet VALID, bon événement, agent affecté</td><td>Écran vert + <strong>nom du participant</strong> et catégorie à comparer à la pièce d'identité</td></tr>
+<tr><td><code>ALREADY_USED</code></td><td>Billet déjà USED</td><td>Écran rouge + heure, porte et agent du premier passage</td></tr>
+<tr><td><code>INVALID</code></td><td>Format, signature ou clé inconnue</td><td>Écran rouge « billet non reconnu »</td></tr>
+<tr><td><code>WRONG_EVENT</code></td><td>Billet d'un autre événement</td><td>Écran orange + nom de l'événement concerné</td></tr>
+<tr><td><code>CANCELLED</code></td><td>Billet annulé ou remboursé</td><td>Écran rouge</td></tr>
+<tr><td><code>NOT_ASSIGNED</code></td><td>Agent non affecté à cet événement</td><td>Refus, tentative journalisée</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section id="uml" class="band"><div class="wrap">
+<h2>Diagrammes UML</h2>
+<p>Rendus à partir de sources Mermaid ; chaque bouton « Copier la source » permet de les reprendre dans le mémoire (Mermaid Live, draw.io, PlantUML après adaptation). Le diagramme de cas d'utilisation et celui de déploiement figurent plus haut.</p>
+<div id="d-seq-buy"></div>
+<div id="d-seq-hook"></div>
+<div id="d-seq-scan"></div>
+<div id="d-seq-login"></div>
+<div id="d-st-order"></div>
+<div id="d-st-ticket"></div>
+<div id="d-class"></div>
+</div></section>
+
+<section id="donnees" class="band"><div class="wrap">
+<h2>Modèle de données : 22 tables PostgreSQL</h2>
+<p>Conventions : clé interne <code>id</code> (bigint) et <code>uuid</code> public exposé par l'API ; montants en <strong>entiers en unités mineures</strong> + <code>currency</code> (CDF, USD) ; horodatages en <code>timestamptz</code> ; suppression logique sur les entités métier ; statuts contraints par <code>CHECK</code>.</p>
+<div id="d-er"></div>
+<div class="scroll"><table class="stack" id="tbls"><thead><tr><th>Table</th><th>Champs clés</th><th>Relations</th></tr></thead><tbody></tbody></table></div>
+<h3>Contraintes qui portent la sécurité</h3>
+<ul>
+<li><code>CHECK (quantity_sold &lt;= quantity_total)</code> sur <code>ticket_types</code> : la base refuse toute survente.</li>
+<li><code>UNIQUE INDEX ON ticket_scans (ticket_id) WHERE result = 'ACCEPTED'</code> : deux entrées acceptées pour un même billet sont physiquement impossibles.</li>
+<li><code>UNIQUE (token_hash)</code> et <code>UNIQUE (reference)</code> sur <code>tickets</code>.</li>
+<li><code>UNIQUE (gateway, transaction_id)</code> sur <code>payments</code> ; <code>UNIQUE (idempotency_key)</code>.</li>
+<li><code>CHECK (currency IN ('CDF','USD'))</code> ; la devise de chaque ligne doit égaler celle de la commande (contrôle applicatif + trigger).</li>
+<li><code>audit_logs</code> : droits <code>INSERT</code> seulement pour le compte applicatif, chaînage par empreinte.</li>
+</ul>
+</div></section>
+
+<section id="api" class="band"><div class="wrap">
+<h2>API REST <code>/api/v1</code></h2>
+<p>JSON, codes HTTP standard, erreurs au format <code>application/problem+json</code>, pagination par curseur, documentation OpenAPI dans <code>docs/openapi.yaml</code>.</p>
+<div class="scroll"><table class="stack" id="eps"><thead><tr><th>Méthode</th><th>Route</th><th>Accès</th><th>Rôle</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section id="securite" class="band"><div class="wrap">
+<h2>Sécurité : couverture de l'OWASP Top 10 (2021)</h2>
+<div class="scroll"><table class="stack" id="owasp"><thead><tr><th>Catégorie OWASP</th><th>Menace dans EVENT SECURE</th><th>Mesures</th></tr></thead><tbody></tbody></table></div>
+<h3>Journalisation des opérations</h3>
+<div class="grid">
+<div class="card"><h3>Journal d'audit (métier)</h3><ul>
+<li>Connexions, échecs, MFA, changements de rôle</li>
+<li>Création et modification d'événements et de quotas</li>
+<li>Paiements, webhooks, remboursements, litiges</li>
+<li>Émission, annulation, correction de nom des billets</li>
+<li>Chaque scan, quel que soit le verdict</li>
+<li>Chaînage par empreinte : toute altération est détectable</li></ul></div>
+<div class="card"><h3>Journaux techniques</h3><ul>
+<li>Canal <code>security</code> séparé (JSON) : 401, 403, 419, 429, signatures invalides</li>
+<li>Identifiant de corrélation par requête, de Next.js à la base</li>
+<li>Jamais de mot de passe, jeton, numéro complet ni payload QR en clair</li>
+<li>Rétention et rotation définies ; alertes sur les seuils</li></ul></div>
+</div>
+</div></section>
+
+<section id="tests" class="band"><div class="wrap">
+<h2>Tests automatisés</h2>
+<div class="scroll"><table class="stack"><thead><tr><th>Niveau</th><th>Outil</th><th>Ce qui est vérifié</th></tr></thead><tbody>
+<tr><td>Unitaires backend</td><td>Pest / PHPUnit</td><td>Signature et vérification du jeton, machines à états, calcul des montants, correspondance des statuts CinetPay</td></tr>
+<tr><td>Fonctionnels API</td><td>Pest + base PostgreSQL de test</td><td>Chaque route : succès, validation (422), non authentifié (401), interdit (403), ressource d'autrui (404)</td></tr>
+<tr><td>Sécurité</td><td>Pest (dossier <code>tests/Security</code>)</td><td>Webhook à signature fausse rejeté, montant modifié rejeté, rejeu sans effet, QR altéré refusé, IDOR, injection SQL et XSS dans les champs, rate limiting</td></tr>
+<tr><td>Concurrence</td><td>Pest + processus parallèles</td><td>Deux scans simultanés : exactement un ACCEPTED ; achats simultanés de la dernière place : aucune survente</td></tr>
+<tr><td>Intégration paiement</td><td><code>FakeGateway</code> puis sandbox CinetPay</td><td>Parcours complet commande → notification → billets</td></tr>
+<tr><td>Frontend</td><td>Vitest + Testing Library</td><td>Formulaires, garde de routes par rôle, affichage des verdicts</td></tr>
+<tr><td>Bout en bout</td><td>Playwright</td><td>Achat, téléchargement du billet, scan par un agent</td></tr>
+<tr><td>Analyse</td><td>Larastan, ESLint, <code>composer audit</code>, <code>npm audit</code>, OWASP ZAP</td><td>Exécutés dans la CI GitHub Actions à chaque push</td></tr>
+</tbody></table></div>
+</div></section>
+
+<section id="risques" class="band"><div class="wrap">
+<h2>Risques résiduels et contre-mesures</h2>
+<div class="scroll"><table class="stack" id="risks"><thead><tr><th>#</th><th>Risque</th><th>STRIDE</th><th>Contre-mesure</th></tr></thead><tbody></tbody></table></div>
+</div></section>
+
+<section id="dossiers" class="band"><div class="wrap">
+<h2>Organisation des dossiers</h2>
+<button class="btn copy" id="cp" type="button">Copier</button>
+<pre id="tree">event-secure/
+├── backend/                              # Laravel 11 – API REST
+│   ├── app/
+│   │   ├── Enums/                        # OrderStatus, PaymentStatus, TicketStatus, ScanResult, Currency
+│   │   ├── Events/  Listeners/           # PaymentSucceeded → IssueTickets → SendTickets
+│   │   ├── Exceptions/
+│   │   ├── Http/
+│   │   │   ├── Controllers/Api/V1/
+│   │   │   │   ├── Auth/  Public/  Client/  Organizer/  Controller/  Admin/
+│   │   │   │   └── Webhooks/CinetPayWebhookController.php
+│   │   │   ├── Middleware/               # SecurityHeaders, EnsureRole, CorrelationId
+│   │   │   ├── Requests/                 # FormRequests (validation)
+│   │   │   └── Resources/                # sérialisation JSON
+│   │   ├── Jobs/                         # GenerateTicketPdf, SendTicketMail, PollPendingPayments, Reconcile
+│   │   ├── Models/
+│   │   ├── Policies/                     # Event, Order, Ticket, Scan
+│   │   └── Services/
+│   │       ├── Auth/                     # MfaService, LoginThrottle
+│   │       ├── Catalog/                  # EventService, TicketTypeService
+│   │       ├── Order/                    # ReservationService, OrderStateMachine
+│   │       ├── Payment/
+│   │       │   ├── Contracts/            # PaymentGatewayInterface
+│   │       │   ├── Gateways/             # CinetPayGateway, FakeGateway
+│   │       │   ├── GatewayRegistry.php
+│   │       │   └── PaymentService.php
+│   │       ├── Ticket/                   # TicketIssuer, TicketTokenSigner, QrRenderer, PdfRenderer
+│   │       ├── Scan/                     # ScanService
+│   │       └── Audit/                    # AuditLogger
+│   ├── config/  payments.php  tickets.php
+│   ├── database/  migrations/  seeders/  factories/
+│   ├── routes/    api.php  console.php
+│   └── tests/     Unit/  Feature/  Security/  Concurrency/
+│
+├── frontend/                             # Next.js (App Router, TypeScript)
+│   ├── src/
+│   │   ├── app/
+│   │   │   ├── (public)/                 # accueil, événements, détail
+│   │   │   ├── (auth)/                   # connexion, inscription, MFA, mot de passe oublié
+│   │   │   ├── client/                   # panier, paiement, commandes, billets
+│   │   │   ├── organizer/                # tableau de bord, événements, agents
+│   │   │   ├── controle/                 # écran de scan des agents
+│   │   │   └── admin/                    # utilisateurs, organisateurs, paiements, audit
+│   │   ├── components/  ui/  forms/  layout/
+│   │   ├── features/                     # catalog, checkout, tickets, scan
+│   │   ├── lib/                          # api-client (CSRF), auth, schémas Zod
+│   │   ├── hooks/   types/
+│   │   └── middleware.ts                 # redirections selon la session et le rôle
+│   ├── tests/  e2e/ (Playwright)
+│   └── next.config.js                    # en-têtes de sécurité, CSP
+│
+├── docker/        nginx/  php/  node/  postgres/
+├── docker-compose.yml
+├── docs/          architecture.md  threat-model.md  openapi.yaml  uml/
+├── .github/workflows/ci.yml              # tests, analyse, audit, ZAP
+└── README.md</pre>
+</div></section>
+
+<section id="perspectives" class="band"><div class="wrap">
+<h2>Perspectives (hors version 1)</h2>
+<div class="grid">
+<div class="card"><h3>QR Code dynamique</h3><p style="margin:0">QR renouvelé toutes les 30 s dans l'application du client (dérivé d'un secret par billet, principe TOTP) : une capture d'écran partagée devient inutilisable. Le champ <code>v</code> du jeton prépare ce format.</p></div>
+<div class="card"><h3>Contrôle hors ligne</h3><p style="margin:0">Vérification locale de la signature par clé publique, liste des billets de l'événement chiffrée sur l'appareil, synchronisation et résolution des conflits.</p></div>
+<div class="card"><h3>Autres pistes</h3><ul><li>Second prestataire de paiement (bascule automatique)</li><li>Transfert de billet nominatif avec validation</li><li>Application mobile native pour les agents</li><li>Détection d'anomalies sur les achats</li></ul></div>
+</div>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">EVENT SECURE · Dossier d'architecture technique, version 2 (décisions validées) · décembre 2026</div></footer>
+
+<script src="https://cdn.jsdelivr.net/npm/mermaid@10.9.1/dist/mermaid.min.js"></script>
+<script>{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const $=id=>document.getElementById(id);
+
+/* ---------- permissions ---------- */
+const P=[
+["Consulter les événements publiés","●","●","●","●","●"],
+["Acheter et payer des billets","","●","","",""],
+["Voir et télécharger ses billets","","◐","","",""],
+["Créer et gérer des événements","","","◐","","●"],
+["Définir types de billets et quotas","","","◐","",""],
+["Affecter des agents à un événement","","","◐","","●"],
+["Voir ventes et entrées","","","◐","","●"],
+["Scanner et valider un billet","","","","◐",""],
+["Valider les organisateurs","","","","","●"],
+["Gérer utilisateurs et rôles","","","","","●"],
+["Rembourser, traiter un litige","","","","","●"],
+["Consulter le journal d'audit","","","","","●"]];
+$('perm').innerHTML=P.map(r=>`<tr><td>${esc(r[0])}</td>${r.slice(1).map(x=>`<td class="c">${x}</td>`).join('')}</tr>`).join('');
+
+/* ---------- modules ---------- */
+const M=[
+["M1","Identité et accès (IAM)","Inscription, connexion, MFA, rôles",{
+"Rôle":"Créer et authentifier les comptes, porter les rôles (client, organizer, controller, admin) et les permissions.",
+"Fonctionnement":"Inscription avec nom, e-mail, téléphone +243 et mot de passe, puis lien de vérification e-mail signé. Connexion par cookie Sanctum ; si la MFA est active (obligatoire pour organisateur, agent et admin), un code TOTP est demandé avant d'ouvrir la session. Réinitialisation par lien à usage unique valable 60 min. Session régénérée à chaque connexion, expirée après inactivité.",
+"Règles":"Mot de passe d'au moins 12 caractères, refusé s'il figure dans une fuite connue. 5 échecs en 15 min bloquent temporairement le couple e-mail + IP. Un compte suspendu ne peut plus se connecter et ses sessions sont révoquées.",
+"Routes":"POST /auth/register, /auth/login, /auth/mfa/verify, /auth/logout, /auth/password/forgot, /auth/password/reset · GET /auth/me",
+"Sécurité":"Argon2id, secret MFA chiffré, codes de récupération hachés, rate limiting, messages d'erreur génériques (pas d'énumération des comptes)."}],
+["M2","Utilisateurs et organisateurs","Profils, demande et validation des organisateurs",{
+"Rôle":"Gérer les profils et le cycle de vie des organisateurs.",
+"Fonctionnement":"Un client demande le statut d'organisateur (raison sociale, RCCM ou identifiant, contact). La demande est PENDING jusqu'à décision d'un administrateur, qui l'approuve (rôle organizer ajouté, MFA exigée à la connexion suivante) ou la rejette avec motif.",
+"Règles":"Un organisateur non approuvé ne peut pas créer d'événement. La suspension d'un organisateur dépublie ses événements futurs sans annuler les billets vendus.",
+"Routes":"GET/PATCH /me/profile · POST /organizer/application · GET/PATCH /admin/organizers/{id}",
+"Sécurité":"Seul l'admin change les rôles ; chaque changement est audité."}],
+["M3","Catalogue des événements","Création, publication, recherche",{
+"Rôle":"Gérer les événements, les lieux et les catégories.",
+"Fonctionnement":"L'organisateur crée un événement en brouillon (titre, description, lieu, catégorie, dates, image). Il le publie quand au moins un type de billet existe. Le public le voit alors dans le catalogue (recherche par ville, date, catégorie). Un événement passé passe en ENDED automatiquement ; une annulation déclenche les remboursements.",
+"Règles":"Dates futures et cohérentes ; modification limitée après la première vente (pas de changement de date sans notification des acheteurs).",
+"Routes":"GET /events, /events/{uuid} · POST/PATCH/DELETE /organizer/events · POST /organizer/events/{uuid}/publish, /cancel",
+"Sécurité":"Policy : l'organisateur ne modifie que ses événements ; description nettoyée (HTML autorisé limité), image vérifiée (type réel, taille, ré-encodage)."}],
+["M4","Billetterie (types et quotas)","Catégories, prix, devises, quotas",{
+"Rôle":"Définir ce qui est vendu.",
+"Fonctionnement":"Pour chaque événement, l'organisateur crée des types de billet (VIP, Standard…) avec prix, devise (CDF ou USD), quantité totale, maximum par commande et période de vente. Le stock disponible = total − vendus − réservés non expirés.",
+"Règles":"La quantité totale ne peut pas descendre sous ce qui est déjà vendu. Le prix d'un type déjà vendu n'est plus modifiable.",
+"Routes":"GET /events/{uuid}/ticket-types · POST/PATCH /organizer/events/{uuid}/ticket-types",
+"Sécurité":"Montants entiers positifs, devise dans la liste autorisée, contrainte CHECK en base."}],
+["M5","Commandes et réservations","Panier, blocage des places, nominatif",{
+"Rôle":"Transformer un choix en commande payable sans jamais survendre.",
+"Fonctionnement":"Le client choisit ses billets et saisit le nom du participant pour chacun. Dans une transaction, le serveur verrouille les types de billets (SELECT … FOR UPDATE), vérifie le stock, incrémente quantity_reserved et crée la commande PENDING valable 15 min. Un job planifié fait expirer les commandes dépassées et libère les places.",
+"Règles":"Une seule devise par commande ; total recalculé côté serveur ; plafond de billets par commande et par compte et par événement (anti-accaparement).",
+"Routes":"POST /orders · GET /orders, /orders/{uuid} · POST /orders/{uuid}/cancel",
+"Sécurité":"Le prix envoyé par le navigateur est ignoré ; Policy propriétaire ; machine à états stricte."}],
+["M6","Paiements","CinetPay, webhooks, remboursements",{
+"Rôle":"Encaisser de façon fiable et vérifiable, indépendamment du prestataire.",
+"Fonctionnement":"Le client choisit un moyen (Orange Money, Airtel Money, M-Pesa, Africell, Visa, Mastercard) compatible avec la devise. PaymentService crée un paiement INITIATED avec un transaction_id unique, appelle l'adaptateur CinetPay qui renvoie l'URL de paiement. Le résultat n'est accepté qu'après webhook vérifié + appel de vérification serveur à serveur. Succès : commande PAID, événement PaymentSucceeded.",
+"Règles":"Clé d'idempotence par tentative ; une commande a au plus un paiement réussi ; écart de montant ou de devise = litige ; remboursement uniquement par un admin.",
+"Routes":"GET /payment-methods?currency= · POST /orders/{uuid}/payments · GET /payments/{uuid} · POST /webhooks/cinetpay · POST /admin/payments/{uuid}/refund",
+"Sécurité":"Clés CinetPay hors dépôt, HMAC vérifié en temps constant, journal brut des notifications, aucune donnée de carte chez nous."}],
+["M7","Émission des billets","Jeton signé, QR, PDF, envoi",{
+"Rôle":"Créer les billets nominatifs une fois le paiement confirmé.",
+"Fonctionnement":"Le listener IssueTickets crée un billet par place (référence lisible, nom du participant, nonce aléatoire), signe le jeton avec la clé active, stocke l'empreinte du nonce. Des jobs génèrent le QR et le PDF (nom, référence, événement, date, catégorie, QR), puis envoient l'e-mail (et un SMS avec lien).",
+"Règles":"Émission idempotente (jamais deux lots pour une commande). Nom figé après émission ; correction possible uniquement par un admin, avec audit et réémission d'un nouveau jeton (l'ancien est annulé).",
+"Routes":"GET /tickets, /tickets/{uuid} · GET /tickets/{uuid}/download (URL signée temporaire)",
+"Sécurité":"Clé privée hors base (fichier protégé ou coffre), rotation par kid, PDF sur disque privé."}],
+["M8","Contrôle d'accès (scan en ligne)","Vérification et validation atomique",{
+"Rôle":"Dire en moins d'une seconde si une personne peut entrer.",
+"Fonctionnement":"L'agent se connecte, choisit un événement auquel il est affecté et une porte, puis scanne. Le serveur décode le jeton, vérifie la signature et la kid, retrouve le billet par l'empreinte du nonce, vérifie l'événement, puis exécute UPDATE tickets SET status='USED' WHERE id=? AND status='VALID'. Une ligne modifiée = ACCEPTED ; zéro = déjà utilisé. Chaque tentative est écrite dans ticket_scans. L'écran affiche le nom du participant pour comparaison avec sa pièce d'identité.",
+"Règles":"Contrôle uniquement en ligne en V1 ; sans réseau, l'écran indique « vérification impossible ». Fenêtre de scan : de l'ouverture des portes à la fin de l'événement.",
+"Routes":"GET /controller/events · POST /controller/events/{uuid}/scan · GET /controller/scans",
+"Sécurité":"Rate limiting par agent, index unique partiel en dernier rempart, toute anomalie (signature fausse en série) alerte l'organisateur."}],
+["M9","Notifications","E-mail, SMS, in-app",{
+"Rôle":"Informer sans bloquer les requêtes.",
+"Fonctionnement":"Notifications Laravel en file d'attente : confirmation de commande, billets, rappel J-1, annulation d'événement, remboursement, alertes de sécurité (nouvelle connexion, changement de mot de passe).",
+"Règles":"Reprise automatique avec délai croissant ; échec définitif journalisé.",
+"Routes":"GET /notifications · POST /notifications/{id}/read",
+"Sécurité":"Aucun mot de passe ni jeton QR dans les messages ; liens signés et expirants."}],
+["M10","Reporting","Ventes, remplissage, entrées",{
+"Rôle":"Donner à l'organisateur et à l'admin une vue chiffrée.",
+"Fonctionnement":"Agrégats par événement : billets vendus par type et par devise, chiffre d'affaires, moyens de paiement, entrées en temps réel par porte, tentatives refusées. Export CSV.",
+"Règles":"Montants CDF et USD jamais additionnés entre eux.",
+"Routes":"GET /organizer/events/{uuid}/stats · GET /admin/stats · GET …/export.csv",
+"Sécurité":"Policy propriétaire ; export protégé contre l'injection de formules CSV."}],
+["M11","Administration et audit","Supervision, litiges, journal",{
+"Rôle":"Superviser la plateforme et garder la trace de tout.",
+"Fonctionnement":"Gestion des utilisateurs et rôles, validation des organisateurs, modération des événements, suivi des paiements en litige, remboursements, correction de nom, rotation des clés de signature, consultation et vérification d'intégrité du journal d'audit.",
+"Règles":"Actions sensibles confirmées par une nouvelle saisie MFA. Aucun administrateur ne peut modifier ou supprimer une entrée d'audit.",
+"Routes":"/admin/users, /admin/organizers, /admin/events, /admin/payments, /admin/audit-logs, /admin/signing-keys",
+"Sécurité":"MFA obligatoire, journal chaîné vérifiable, compte base de données en ajout seul sur audit_logs."}]];
+$('mods').innerHTML=M.map(([k,t,s,d],i)=>`<details class="mod"${i===7?' open':''}><summary>${esc(k)} · ${esc(t)} <small>${esc(s)}</small></summary><div class="body"><dl>${Object.entries(d).map(([a,b])=>`<dt>${esc(a)}</dt><dd>${a==='Routes'?`<code>${esc(b)}</code>`:esc(b)}</dd>`).join('')}</dl></div></details>`).join('');
+
+/* ---------- tables ---------- */
+const T=[
+["users","uuid, name, email (unique), phone (chiffré), password (Argon2id), email_verified_at, mfa_secret (chiffré), mfa_enabled, status, last_login_at","N–N roles ; 1–N orders"],
+["roles · permissions · model_has_roles","spatie/laravel-permission","RBAC"],
+["mfa_recovery_codes","user_id, code_hash, used_at","N–1 users"],
+["organizer_profiles","user_id, company_name, legal_id, phone, status, reviewed_by, reviewed_at, rejection_reason","1–1 users ; 1–N events"],
+["venues","name, address, city, capacity","1–N events"],
+["event_categories","name, slug","1–N events"],
+["events","uuid, organizer_id, venue_id, category_id, title, description, starts_at, ends_at, doors_open_at, status, cover_path","1–N ticket_types, tickets, event_controllers"],
+["ticket_types","uuid, event_id, name, price (entier), currency, quantity_total, quantity_sold, quantity_reserved, max_per_order, sale_starts_at, sale_ends_at","1–N order_items"],
+["orders","uuid, user_id, reference (unique), currency, total_amount, status, expires_at, paid_at","1–N order_items, payments, tickets"],
+["order_items","order_id, ticket_type_id, attendee_name, unit_price","1–1 tickets"],
+["payment_methods","code (ORANGE_MONEY, AIRTEL_MONEY, MPESA, AFRICELL, VISA, MASTERCARD), gateway, channel, currencies (CDF, USD), is_active","référentiel"],
+["payments","uuid, order_id, gateway, method_code, transaction_id, idempotency_key, amount, currency, status, gateway_status, payer_phone_masked, paid_at","1–N payment_events, refunds"],
+["payment_events","payment_id, gateway, headers, payload (jsonb), signature_valid, received_at, processed_at, processing_result","journal brut des notifications"],
+["refunds","uuid, payment_id, amount, reason, status, requested_by, approved_by","—"],
+["signing_keys","kid, algorithm (Ed25519), public_key, status (ACTIVE / RETIRED / REVOKED), activated_at, retired_at","1–N tickets (clé privée hors base)"],
+["tickets","uuid, reference (unique), order_id, order_item_id, event_id, ticket_type_id, attendee_name, token_hash (unique), signing_kid, status (VALID / USED / CANCELLED), used_at, pdf_path","1–N ticket_scans"],
+["event_controllers","event_id, user_id, gate, assigned_by","N–N agents ↔ événements"],
+["ticket_scans","uuid, ticket_id (nullable), event_id, controller_id, gate, result, ip, user_agent, scanned_at","index unique partiel sur les ACCEPTED"],
+["notifications","standard Laravel","N–1 users"],
+["audit_logs","actor_id, action, subject_type, subject_id, old_values, new_values (jsonb), ip, request_id, created_at, prev_hash, hash","ajout seul"],
+["sessions · jobs · failed_jobs","tables techniques Laravel","—"],
+["personal_access_tokens","Sanctum (réservé aux intégrations futures)","—"]];
+$('tbls').querySelector('tbody').innerHTML=T.map(([a,b,c])=>`<tr><td><code>${esc(a)}</code></td><td>${esc(b)}</td><td>${esc(c)}</td></tr>`).join('');
+
+/* ---------- endpoints ---------- */
+const E=[
+["GET","/events · /events/{uuid}","Public","Visiteur"],
+["GET","/events/{uuid}/ticket-types","Public","Visiteur"],
+["POST","/auth/register · /auth/login · /auth/mfa/verify","Public, rate limité","Tous"],
+["POST","/auth/logout · GET /auth/me","Session","Connecté"],
+["GET","/payment-methods?currency=","Session","Client"],
+["POST","/orders","Session + CSRF","Client"],
+["GET","/orders · /orders/{uuid}","Session, propriétaire","Client"],
+["POST","/orders/{uuid}/payments","Session + Idempotency-Key","Client"],
+["GET","/tickets · /tickets/{uuid}/download","Session, propriétaire","Client"],
+["POST","/webhooks/cinetpay","Signature HMAC (pas de session)","CinetPay"],
+["CRUD","/organizer/events · /organizer/events/{uuid}/ticket-types","Session + MFA, propriétaire","Organisateur"],
+["POST","/organizer/events/{uuid}/controllers","Session + MFA, propriétaire","Organisateur"],
+["GET","/organizer/events/{uuid}/stats","Session + MFA, propriétaire","Organisateur"],
+["GET","/controller/events","Session + MFA","Agent"],
+["POST","/controller/events/{uuid}/scan","Session + MFA, affectation","Agent"],
+["*","/admin/…","Session + MFA + re-confirmation","Admin"]];
+$('eps').querySelector('tbody').innerHTML=E.map(r=>`<tr><td class="mono">${esc(r[0])}</td><td><code>${esc(r[1])}</code></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td></tr>`).join('');
+
+/* ---------- OWASP ---------- */
+const O=[
+["A01 Contrôle d'accès défaillant","Voir les billets d'autrui, scanner hors affectation, modifier l'événement d'un autre","Policies sur chaque ressource, UUID, middleware de rôle, refus par défaut, tests d'autorisation par route"],
+["A02 Défaillances cryptographiques","Faux QR, vol de données, interception","Ed25519, nonce 256 bits haché, TLS + HSTS, colonnes sensibles chiffrées, Argon2id, clés hors dépôt"],
+["A03 Injection (SQL, XSS)","Requêtes forgées, scripts dans les descriptions ou noms","Eloquent et requêtes préparées, FormRequests, échappement React, HTML nettoyé, CSP stricte"],
+["A04 Conception non sécurisée","Survente, double validation, confirmation de paiement par le navigateur","Machines à états, verrous, contraintes en base, webhook + vérification serveur"],
+["A05 Mauvaise configuration","Debug activé, CORS ouvert, en-têtes absents","APP_DEBUG=false, CORS limité, en-têtes de sécurité, images Docker minimales"],
+["A06 Composants vulnérables","Dépendance compromise","composer audit, npm audit, versions figées, mises à jour en CI"],
+["A07 Identification et authentification","Bourrage d'identifiants, vol de session","MFA, limitation des tentatives, régénération de session, cookies HttpOnly Secure SameSite"],
+["A08 Intégrité des données et du logiciel","Webhook falsifié, journal modifié","HMAC vérifié, idempotence, audit chaîné, CI signée"],
+["A09 Journalisation et surveillance","Fraude non détectée","Journal d'audit, canal security, alertes sur seuils"],
+["A10 SSRF","URL d'image ou de callback fournie par un utilisateur","Aucune URL fournie par l'utilisateur n'est appelée ; URL CinetPay en configuration"]];
+$('owasp').querySelector('tbody').innerHTML=O.map(r=>`<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td></tr>`).join('');
+
+/* ---------- risks ---------- */
+const R=[
+["Faux billet (QR fabriqué)","Spoofing","Signature Ed25519, clé privée protégée, kid"],
+["Billet photocopié ou capture partagée","Tampering","Usage unique ; billet nominatif comparé à la pièce d'identité"],
+["Deux agents scannent en même temps","Tampering","UPDATE conditionnel atomique + index unique partiel"],
+["Faux webhook ou rejeu","Spoofing","HMAC, vérification serveur à serveur, idempotence"],
+["Montant ou devise modifiés","Tampering","Recalcul serveur, comparaison stricte, statut DISPUTED"],
+["Survente à l'ouverture des ventes","Tampering","Verrous de ligne, CHECK, réservation de 15 min"],
+["Prise de contrôle d'un compte","Spoofing","MFA, limitation, alertes de connexion"],
+["Accès aux billets d'autrui (IDOR)","Information disclosure","Policies, UUID, URL de téléchargement signées"],
+["Agent malveillant ou compte d'agent volé","Elevation of privilege","Affectation par événement, MFA, audit de chaque scan"],
+["Accaparement par des robots","Denial of service","Plafonds par compte, rate limiting, vérification e-mail"],
+["Pic de trafic ou DDoS","Denial of service","Cache, rate limiting, reverse proxy, files d'attente"],
+["Fuite de données personnelles","Information disclosure","Minimisation, chiffrement, droits minimaux ; conformité au cadre congolais applicable"],
+["Indisponibilité ou changement d'API de CinetPay","Denial of service","Adaptateur isolé, relances, réconciliation, second prestataire possible"],
+["Compromission de la clé de signature","Tampering","Stockage protégé, rotation, révocation de la kid et réémission"],
+["Contestation par un acteur","Repudiation","Journal d'audit chaîné et horodaté"]];
+$('risks').querySelector('tbody').innerHTML=R.map((r,i)=>`<tr><td class="mono">R${i+1}</td><td>${esc(r[0])}</td><td><span class="tag">${esc(r[1])}</span></td><td>${esc(r[2])}</td></tr>`).join('');
+
+/* ---------- UML (Mermaid) ---------- */
+const D={
+'d-deploy':["Diagramme de déploiement",`flowchart LR
+  U["Navigateur<br/>client, organisateur, agent, admin"] -->|HTTPS| N
+  subgraph SRV["Serveur applicatif (Docker Compose)"]
+    N["Nginx<br/>TLS, rate limit, en-têtes"] --> F["Next.js<br/>app."]
+    N --> A["Laravel php-fpm<br/>api."]
+    A --> W["Worker Horizon"]
+    A --> S["Scheduler"]
+    A --> PG[("PostgreSQL")]
+    A --> R[("Redis")]
+    W --> PG
+    W --> R
+    W --> ST[("Stockage privé PDF")]
+  end
+  A -->|initialise, vérifie| CP["CinetPay API"]
+  CP -->|notification signée| N
+  W --> MAIL["E-mail / SMS"]`],
+'d-comp':["Diagramme de composants (backend)",`flowchart TB
+  subgraph HTTP["Couche HTTP"]
+    MW["Middleware<br/>auth, rôle, CSRF, throttle"] --> C["Controllers V1"]
+    C --> FR["FormRequests"]
+    C --> PO["Policies"]
+    C --> RS["Resources JSON"]
+  end
+  subgraph SVC["Services métier"]
+    IAM["Auth"]
+    CAT["Catalog"]
+    ORD["Order"]
+    PAY["Payment"]
+    TKT["Ticket"]
+    SCN["Scan"]
+    AUD["Audit"]
+  end
+  C --> IAM & CAT & ORD & PAY & TKT & SCN
+  PAY --> GI{{"PaymentGatewayInterface"}}
+  GI --> CPG["CinetPayGateway"]
+  GI --> FG["FakeGateway (tests)"]
+  PAY -->|PaymentSucceeded| TKT
+  TKT --> SIG["TicketTokenSigner Ed25519"]
+  SCN --> SIG
+  IAM & ORD & PAY & TKT & SCN --> AUD
+  SVC --> DB[("Modèles Eloquent / PostgreSQL")]`],
+'d-uc':["Diagramme de cas d'utilisation",`flowchart LR
+  V(("Visiteur"))
+  C(("Client"))
+  O(("Organisateur"))
+  G(("Agent de contrôle"))
+  AD(("Administrateur"))
+  CP(("CinetPay"))
+  subgraph SYS["EVENT SECURE"]
+    U1(["Consulter les événements"])
+    U2(["Créer un compte"])
+    U3(["S'authentifier"])
+    U4(["Commander des billets nominatifs"])
+    U5(["Payer : Mobile Money ou carte"])
+    U6(["Télécharger ses billets"])
+    U7(["Gérer ses événements et quotas"])
+    U8(["Affecter des agents"])
+    U9(["Consulter les statistiques"])
+    U10(["Scanner et valider un billet"])
+    U11(["Valider les organisateurs"])
+    U12(["Gérer litiges et remboursements"])
+    U13(["Consulter le journal d'audit"])
+    U14(["Notifier le paiement"])
+  end
+  V --- U1
+  V --- U2
+  C --- U3
+  C --- U4
+  C --- U5
+  C --- U6
+  O --- U7
+  O --- U8
+  O --- U9
+  G --- U10
+  AD --- U11
+  AD --- U12
+  AD --- U13
+  CP --- U14
+  U4 -. include .-> U3
+  U5 -. include .-> U14
+  U10 -. include .-> U3`],
+'d-seq-buy':["Séquence : commande et paiement",`sequenceDiagram
+  autonumber
+  actor Cl as Client
+  participant F as Next.js
+  participant A as API Laravel
+  participant DB as PostgreSQL
+  participant CP as CinetPay
+  Cl->>F: choisit billets et saisit les noms
+  F->>A: POST /orders
+  A->>DB: BEGIN, SELECT ticket_types FOR UPDATE
+  A->>DB: vérifie stock, quantity_reserved + n
+  A->>DB: INSERT order PENDING, expire dans 15 min, COMMIT
+  A-->>F: 201 commande et total recalculé
+  Cl->>F: choisit le moyen de paiement
+  F->>A: POST /orders/id/payments avec Idempotency-Key
+  A->>DB: INSERT payment INITIATED, transaction_id unique
+  A->>CP: initialisation : montant, devise, canal, notify_url
+  CP-->>A: URL de paiement
+  A-->>F: URL de paiement
+  F->>CP: redirection du client
+  Cl->>CP: confirme sur son téléphone ou en 3-D Secure
+  CP-->>F: retour return_url
+  F->>A: GET /payments/id
+  A-->>F: PENDING, affiche vérification en cours`],
+'d-seq-hook':["Séquence : notification CinetPay et émission",`sequenceDiagram
+  autonumber
+  participant CP as CinetPay
+  participant A as API Laravel
+  participant DB as PostgreSQL
+  participant Q as Worker
+  actor Cl as Client
+  CP->>A: POST /webhooks/cinetpay
+  A->>DB: INSERT payment_events brut
+  A->>A: vérifie HMAC SHA-256 en temps constant
+  alt signature invalide
+    A-->>CP: 401 et alerte sécurité
+  else signature valide
+    A->>CP: vérification du statut par transaction_id
+    CP-->>A: ACCEPTED, montant, devise
+    A->>DB: BEGIN, SELECT payment FOR UPDATE
+    alt déjà traité
+      A-->>CP: 200 sans effet
+    else montant ou devise différents
+      A->>DB: payment DISPUTED
+      A-->>CP: 200 et alerte admin
+    else conforme
+      A->>DB: payment SUCCEEDED, order PAID, COMMIT
+      A->>Q: PaymentSucceeded
+      A-->>CP: 200
+      Q->>DB: crée les billets, token_hash, signing_kid
+      Q->>Q: signe les jetons, génère QR et PDF
+      Q->>Cl: e-mail et SMS avec les billets
+    end
+  end`],
+'d-seq-scan':["Séquence : contrôle en ligne d'un billet",`sequenceDiagram
+  autonumber
+  actor G as Agent
+  participant F as Écran de contrôle
+  participant A as API Laravel
+  participant DB as PostgreSQL
+  G->>F: scanne le QR
+  F->>A: POST /controller/events/id/scan avec le jeton
+  A->>A: agent authentifié et affecté à l'événement ?
+  A->>A: décode, vérifie la signature Ed25519 et la kid
+  alt signature invalide
+    A->>DB: INSERT ticket_scans INVALID
+    A-->>F: rouge, billet non reconnu
+  else signature valide
+    A->>DB: SELECT ticket par token_hash
+    alt autre événement
+      A-->>F: orange, mauvais événement
+    else bon événement
+      A->>DB: UPDATE tickets SET status USED WHERE id et status VALID
+      alt 1 ligne modifiée
+        A->>DB: INSERT ticket_scans ACCEPTED
+        A-->>F: vert, nom du participant, catégorie
+        G->>G: compare le nom à la pièce d'identité
+      else 0 ligne
+        A->>DB: INSERT ticket_scans ALREADY_USED
+        A-->>F: rouge, déjà utilisé à telle heure et porte
+      end
+    end
+  end`],
+'d-seq-login':["Séquence : connexion avec MFA",`sequenceDiagram
+  autonumber
+  actor U as Utilisateur
+  participant F as Next.js
+  participant A as API Laravel
+  F->>A: GET /sanctum/csrf-cookie
+  A-->>F: cookie XSRF-TOKEN
+  U->>F: e-mail et mot de passe
+  F->>A: POST /auth/login avec X-XSRF-TOKEN
+  A->>A: limitation des tentatives, vérification Argon2id
+  alt MFA requise
+    A-->>F: 200 mfa_required, session partielle
+    U->>F: code TOTP
+    F->>A: POST /auth/mfa/verify
+    A->>A: vérifie le code, régénère la session
+  end
+  A-->>F: cookie de session HttpOnly Secure
+  A->>A: audit login.success`],
+'d-st-order':["États : commande et paiement",`stateDiagram-v2
+  direction LR
+  state "Commande" as CMD {
+    [*] --> PENDING: création
+    PENDING --> PAID: paiement confirmé
+    PENDING --> EXPIRED: 15 min sans paiement
+    PENDING --> CANCELLED: annulée par le client
+    PAID --> REFUNDED: remboursement admin
+    EXPIRED --> [*]
+    CANCELLED --> [*]
+  }
+  state "Paiement" as PAY {
+    [*] --> INITIATED
+    INITIATED --> PENDING: URL obtenue
+    PENDING --> SUCCEEDED: notification et vérification
+    PENDING --> FAILED: refus ou abandon
+    PENDING --> DISPUTED: écart montant ou devise
+    SUCCEEDED --> REFUNDED
+  }`],
+'d-st-ticket':["États : billet",`stateDiagram-v2
+  direction LR
+  [*] --> VALID: émission après paiement
+  VALID --> USED: scan accepté, une seule fois
+  VALID --> CANCELLED: remboursement, annulation, correction de nom
+  USED --> [*]
+  CANCELLED --> [*]`],
+'d-class':["Diagramme de classes (domaine)",`classDiagram
+  direction LR
+  class User {
+    +uuid
+    +name
+    +email
+    +phone
+    +mfaEnabled
+    +status
+  }
+  class OrganizerProfile {
+    +companyName
+    +legalId
+    +status
+  }
+  class Event {
+    +uuid
+    +title
+    +startsAt
+    +endsAt
+    +status
+    +publish()
+    +cancel()
+  }
+  class Venue {
+    +name
+    +city
+    +capacity
+  }
+  class TicketType {
+    +name
+    +price
+    +currency
+    +quantityTotal
+    +quantitySold
+    +available()
+  }
+  class Order {
+    +uuid
+    +reference
+    +currency
+    +totalAmount
+    +status
+    +expiresAt
+    +markPaid()
+    +expire()
+  }
+  class OrderItem {
+    +attendeeName
+    +unitPrice
+  }
+  class Payment {
+    +uuid
+    +gateway
+    +methodCode
+    +transactionId
+    +amount
+    +currency
+    +status
+  }
+  class PaymentEvent {
+    +payload
+    +signatureValid
+    +processedAt
+  }
+  class Ticket {
+    +uuid
+    +reference
+    +attendeeName
+    +tokenHash
+    +signingKid
+    +status
+    +markUsed()
+  }
+  class TicketScan {
+    +result
+    +gate
+    +scannedAt
+  }
+  class SigningKey {
+    +kid
+    +publicKey
+    +status
+  }
+  class AuditLog {
+    +action
+    +subject
+    +hash
+    +prevHash
+  }
+  class PaymentGatewayInterface {
+    <<interface>>
+    +initiate(Payment)
+    +verifyNotification(Request)
+    +fetchStatus(Payment)
+    +refund(Payment)
+  }
+  class CinetPayGateway
+  class FakeGateway
+  User "1" -- "0..1" OrganizerProfile
+  OrganizerProfile "1" -- "*" Event
+  Venue "1" -- "*" Event
+  Event "1" *-- "*" TicketType
+  User "1" -- "*" Order
+  Order "1" *-- "*" OrderItem
+  TicketType "1" -- "*" OrderItem
+  Order "1" -- "*" Payment
+  Payment "1" -- "*" PaymentEvent
+  OrderItem "1" -- "1" Ticket
+  Ticket "1" -- "*" TicketScan
+  SigningKey "1" -- "*" Ticket
+  User "*" -- "*" Event : affecté comme agent
+  PaymentGatewayInterface <|.. CinetPayGateway
+  PaymentGatewayInterface <|.. FakeGateway`],
+'d-er':["Modèle entité-association (cœur)",`erDiagram
+  USERS ||--o| ORGANIZER_PROFILES : possede
+  ORGANIZER_PROFILES ||--o{ EVENTS : organise
+  VENUES ||--o{ EVENTS : accueille
+  EVENT_CATEGORIES ||--o{ EVENTS : classe
+  EVENTS ||--|{ TICKET_TYPES : propose
+  USERS ||--o{ ORDERS : passe
+  ORDERS ||--|{ ORDER_ITEMS : contient
+  TICKET_TYPES ||--o{ ORDER_ITEMS : vendu
+  ORDERS ||--o{ PAYMENTS : regle
+  PAYMENT_METHODS ||--o{ PAYMENTS : utilise
+  PAYMENTS ||--o{ PAYMENT_EVENTS : notifie
+  PAYMENTS ||--o{ REFUNDS : rembourse
+  ORDER_ITEMS ||--o| TICKETS : produit
+  EVENTS ||--o{ TICKETS : concerne
+  SIGNING_KEYS ||--o{ TICKETS : signe
+  TICKETS ||--o{ TICKET_SCANS : scanne
+  EVENTS ||--o{ EVENT_CONTROLLERS : affecte
+  USERS ||--o{ EVENT_CONTROLLERS : agent
+  USERS ||--o{ AUDIT_LOGS : acteur
+  TICKETS {
+    bigint id PK
+    uuid uuid UK
+    string reference UK
+    bigint order_item_id FK
+    bigint event_id FK
+    string attendee_name
+    string token_hash UK
+    string signing_kid FK
+    string status
+    timestamptz used_at
+  }
+  PAYMENTS {
+    bigint id PK
+    bigint order_id FK
+    string gateway
+    string method_code FK
+    string transaction_id UK
+    string idempotency_key UK
+    bigint amount
+    char currency
+    string status
+  }
+  TICKET_SCANS {
+    bigint id PK
+    bigint ticket_id FK
+    bigint controller_id FK
+    string gate
+    string result
+    timestamptz scanned_at
+  }`]};
+
+for(const [id,[title]] of Object.entries(D)){
+  const box=$(id);
+  box.className='dia';
+  box.innerHTML=`<header><h3>${esc(title)}</h3><button class="btn" type="button" data-src="${id}">Copier la source</button></header><div class="out" id="${id}-o"><span class="wait">Chargement du diagramme…</span></div>`;
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-src]');if(!b)return;
+  try{await navigator.clipboard.writeText(D[b.dataset.src][1]);b.textContent='Copié'}catch(err){b.textContent='Copie impossible'}
+  setTimeout(()=>b.textContent='Copier la source',1800);
+});
+const cp=$('cp');
+cp.addEventListener('click',async()=>{try{await navigator.clipboard.writeText($('tree').textContent);cp.textContent='Copié'}catch(e){cp.textContent='Copie impossible'}setTimeout(()=>cp.textContent='Copier',1800)});
+
+const isDark=()=>{const t=document.documentElement.dataset.theme;return t?t==='dark':matchMedia('(prefers-color-scheme: dark)').matches};
+let n=0;
+async function renderAll(){
+  if(!window.mermaid){for(const id in D)$(id+'-o').innerHTML='<pre>'+esc(D[id][1])+'</pre>';return}
+  mermaid.initialize({startOnLoad:false,theme:isDark()?'dark':'neutral',securityLevel:'strict',fontFamily:'Inter, sans-serif',flowchart:{useMaxWidth:true},sequence:{useMaxWidth:true,mirrorActors:false}});
+  for(const id in D){
+    const o=$(id+'-o');
+    try{const r=await mermaid.render('m'+(n++),D[id][1]);o.innerHTML=r.svg}
+    catch(err){o.innerHTML='<pre>'+esc(D[id][1])+'</pre>'}
+  }
+}
+renderAll();
+new MutationObserver(renderAll).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}</script>
+</body>
+</html>
