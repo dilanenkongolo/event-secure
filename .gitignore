@@ -28,3 +28,7 @@ frontend/.env*.local
 .DS_Store
 Thumbs.db
 *.log
+
+# Fichier régénéré automatiquement par `next dev`
+frontend/AGENTS.md
+frontend/CLAUDE.md
