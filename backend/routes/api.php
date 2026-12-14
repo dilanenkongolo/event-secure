@@ -2,6 +2,7 @@
 
 use App\Enums\Role;
 use App\Http\Controllers\Api\V1\Admin\PaymentController as AdminPaymentController;
+use App\Http\Controllers\Api\V1\Admin\TicketController as AdminTicketController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\MfaController;
 use App\Http\Controllers\Api\V1\Dev\FakeGatewayController;
@@ -11,6 +12,7 @@ use App\Http\Controllers\Api\V1\Organizer\TicketTypeController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\Public\EventController as PublicEventController;
 use App\Http\Controllers\Api\V1\Public\ReferenceController;
+use App\Http\Controllers\Api\V1\TicketController;
 use App\Http\Controllers\Api\V1\Webhooks\PaymentWebhookController;
 use Illuminate\Support\Facades\Route;
 
@@ -61,10 +63,21 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::post('orders/{order}/payments', [PaymentController::class, 'store'])->middleware('throttle:payments');
     Route::get('payments/{payment}', [PaymentController::class, 'show']);
 
+    // Billets (M7) : le jeton n'est jamais renvoyé en JSON, seulement sous forme de QR ou de PDF
+    Route::get('tickets', [TicketController::class, 'index']);
+    Route::get('tickets/{ticket}', [TicketController::class, 'show']);
+    Route::get('tickets/{ticket}/qr', [TicketController::class, 'qr']);
+    Route::get('tickets/{ticket}/download', [TicketController::class, 'download']);
+
     // Simulateur de la passerelle factice : répond 404 en production
     Route::get('dev/fake-gateway/{transaction}', [FakeGatewayController::class, 'show']);
     Route::post('dev/fake-gateway/{transaction}', [FakeGatewayController::class, 'complete']);
 });
+
+// PDF d'un billet : l'URL signée et temporaire (GET /tickets/{uuid}/download) vaut autorisation
+Route::get('tickets/{ticket}/pdf', [TicketController::class, 'pdf'])
+    ->name('tickets.pdf')
+    ->middleware(['signed:relative', 'throttle:api']);
 
 // Notifications serveur à serveur des agrégateurs (sans session ni CSRF)
 Route::match(['get', 'post'], 'webhooks/{gateway}', PaymentWebhookController::class)
@@ -91,4 +104,5 @@ Route::prefix('admin')
     ->middleware(['auth:sanctum', 'active', 'role:'.Role::Admin->value, 'mfa', 'throttle:api'])
     ->group(function () {
         Route::post('payments/{payment}/refund', [AdminPaymentController::class, 'refund']);
+        Route::post('tickets/{ticket}/reissue', [AdminTicketController::class, 'reissue']);
     });

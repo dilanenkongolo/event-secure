@@ -10,6 +10,7 @@ use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
 use PragmaRX\Google2FA\Google2FA;
 use RuntimeException;
 
@@ -36,6 +37,10 @@ abstract class TestCase extends BaseTestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Billets : jetons et PDF sur un disque factice, clés de signature dans un répertoire temporaire
+        Storage::fake('local');
+        config(['tickets.keys_path' => sys_get_temp_dir().'/event-secure-test-keys/'.getmypid()]);
 
         // Requêtes « venant du frontend » : Sanctum active alors la session (mode SPA)
         $this->withHeaders([

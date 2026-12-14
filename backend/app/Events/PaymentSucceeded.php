@@ -4,6 +4,7 @@ namespace App\Events;
 
 use App\Models\Payment;
 use Illuminate\Foundation\Events\Dispatchable;
+use Illuminate\Queue\SerializesModels;
 
 /**
  * Paiement confirmé par l'agrégateur et commande passée à PAID.
@@ -11,7 +12,7 @@ use Illuminate\Foundation\Events\Dispatchable;
  */
 class PaymentSucceeded
 {
-    use Dispatchable;
+    use Dispatchable, SerializesModels;
 
     public function __construct(public readonly Payment $payment) {}
 }

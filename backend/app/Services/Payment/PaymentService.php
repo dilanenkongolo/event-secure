@@ -11,6 +11,7 @@ use App\Models\PaymentMethod;
 use App\Services\Order\OrderService;
 use App\Services\Payment\Data\GatewayStatus;
 use App\Services\Payment\Exceptions\GatewayException;
+use App\Services\Ticket\TicketIssuer;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -33,6 +34,7 @@ class PaymentService
     public function __construct(
         private readonly GatewayRegistry $gateways,
         private readonly OrderService $orders,
+        private readonly TicketIssuer $tickets,
     ) {}
 
     /**
@@ -213,6 +215,7 @@ class PaymentService
             }
 
             $this->orders->markRefunded($order);
+            $this->tickets->cancelFor($order);
             $payment->forceFill(['status' => PaymentStatus::Refunded])->save();
 
             Log::notice('Paiement remboursé', ['payment' => $payment->uuid, 'order' => $order->reference]);
