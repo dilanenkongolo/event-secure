@@ -1,7 +1,8 @@
 import type { NextConfig } from "next";
 
 const isDev = process.env.NODE_ENV !== "production";
-const apiUrl = process.env.NEXT_PUBLIC_API_URL ?? "http://api.localhost";
+/** nginx, vu depuis la machine hôte (IPv4 : nginx n'écoute pas sur ::1). */
+const apiInternalUrl = process.env.API_INTERNAL_URL ?? "http://127.0.0.1";
 
 /**
  * Content Security Policy (OWASP A03 / A05).
@@ -14,7 +15,8 @@ const csp = [
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: blob:",
   "font-src 'self'",
-  `connect-src 'self' ${apiUrl}${isDev ? " ws: wss:" : ""}`,
+  // L'API est servie sur la même origine (/api, /sanctum) : aucune autre destination
+  `connect-src 'self'${isDev ? " ws: wss:" : ""}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
@@ -46,6 +48,16 @@ const nextConfig: NextConfig = {
         as: "*.css",
       },
     },
+  },
+  /**
+   * Via http://localhost, nginx envoie /api et /sanctum à Laravel avant d'atteindre Next.js.
+   * Ces réécritures couvrent l'accès direct à http://localhost:3000.
+   */
+  async rewrites() {
+    return [
+      { source: "/api/:path*", destination: `${apiInternalUrl}/api/:path*` },
+      { source: "/sanctum/:path*", destination: `${apiInternalUrl}/sanctum/:path*` },
+    ];
   },
   async headers() {
     return [{ source: "/:path*", headers: securityHeaders }];

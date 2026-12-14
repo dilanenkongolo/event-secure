@@ -1,26 +1,60 @@
 @import "tailwindcss";
 
+/* Palette du dossier d'architecture : vert profond, lime-blanc, corail pour les alertes. */
 :root {
   --background: #ffffff;
-  --foreground: #171717;
+  --foreground: #0f1f1b;
+  --muted: #4d615b;
+  --line: #d7e2de;
+  --soft: #f2f7f4;
+  --brand: #00463c;
+  --brand-hover: #00695a;
+  --lime: #e6f5c8;
+  --danger: #c8412c;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0f1513;
+    --foreground: #e6efec;
+    --muted: #9fb3ad;
+    --line: #26332f;
+    --soft: #16201d;
+    --brand: #8fd6b8;
+    --brand-hover: #b5e6cf;
+    --lime: #1d3328;
+    --danger: #ff8a75;
+  }
 }
 
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-soft: var(--soft);
+  --color-brand: var(--brand);
+  --color-brand-hover: var(--brand-hover);
+  --color-lime: var(--lime);
+  --color-danger: var(--danger);
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-}
-
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
 }
 
 body {
   background: var(--background);
   color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+
+/* Le texte du bouton principal reste lisible sur le vert clair du mode sombre */
+@media (prefers-color-scheme: dark) {
+  .on-brand {
+    color: #0f1513;
+  }
+}
+@media (prefers-color-scheme: light) {
+  .on-brand {
+    color: #ffffff;
+  }
 }

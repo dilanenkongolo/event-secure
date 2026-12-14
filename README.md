@@ -45,13 +45,31 @@ cd frontend; npm run dev
 | URL | Service |
 |---|---|
 | http://localhost | Frontend Next.js (via nginx vers le port 3000 de l'hôte) |
-| http://api.localhost | API Laravel |
+| http://localhost/api/v1, /sanctum | API Laravel sur la même origine que le frontend (cookies Sanctum sans CORS) |
+| http://api.localhost | API Laravel en accès direct (tests, curl) |
 
 Le worker Horizon et le planificateur démarrent avec le profil `app` :
 
 ```powershell
 docker compose --profile app up -d
 ```
+
+## Données de démonstration et tests
+
+```powershell
+docker compose exec php php artisan migrate:fresh --seed   # rôles, lieux, catégories, comptes et événements de démo
+docker compose exec php php artisan test                   # sur la base event_test, jamais sur la base de dev
+```
+
+Comptes créés par `DemoSeeder` (refusé en production), mot de passe `SEED_DEMO_PASSWORD` ou `EventSecure2026!` par défaut :
+
+| E-mail | Rôle |
+|---|---|
+| admin@event-secure.test | admin |
+| organisateur@event-secure.test | organizer (validé) |
+| organisateur.attente@event-secure.test | client, demande d'organisateur en attente |
+| agent@event-secure.test | controller |
+| client@event-secure.test | client |
 
 ## Services Docker
 

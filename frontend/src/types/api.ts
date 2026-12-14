@@ -1,0 +1,81 @@
+/** Types des réponses de l'API Laravel /api/v1. */
+
+export type Currency = "CDF" | "USD";
+
+export type RoleName = "client" | "organizer" | "controller" | "admin";
+
+export type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELLED" | "ENDED";
+
+export type User = {
+  uuid: string;
+  name: string;
+  email: string;
+  email_verified: boolean;
+  status: "ACTIVE" | "SUSPENDED";
+  mfa_enabled: boolean;
+  roles: RoleName[];
+  organizer?: {
+    uuid: string;
+    company_name: string;
+    status: "PENDING" | "APPROVED" | "REJECTED" | "SUSPENDED";
+  } | null;
+};
+
+export type Venue = {
+  uuid: string;
+  name: string;
+  address: string | null;
+  city: string;
+  capacity?: number | null;
+};
+
+export type EventCategory = {
+  slug: string;
+  name: string;
+};
+
+export type TicketType = {
+  uuid: string;
+  name: string;
+  description: string | null;
+  /** Montant en unités mineures (centimes). */
+  price: number;
+  currency: Currency;
+  max_per_order: number;
+  sale_starts_at: string | null;
+  sale_ends_at: string | null;
+  available: number;
+  on_sale: boolean;
+  quantity_total?: number;
+  quantity_sold?: number;
+  quantity_reserved?: number;
+};
+
+export type EventSummary = {
+  uuid: string;
+  title: string;
+  description: string | null;
+  status: EventStatus;
+  starts_at: string;
+  ends_at: string;
+  doors_open_at: string | null;
+  venue?: Venue;
+  category?: EventCategory;
+  organizer?: { company_name: string };
+  ticket_types?: TicketType[];
+  published_at?: string | null;
+};
+
+export type CursorPage<T> = {
+  data: T[];
+  meta: {
+    per_page: number;
+    next_cursor: string | null;
+    prev_cursor: string | null;
+  };
+};
+
+export type Resource<T> = { data: T };
+
+/** Erreurs de validation Laravel (HTTP 422). */
+export type ValidationErrors = Record<string, string[]>;
