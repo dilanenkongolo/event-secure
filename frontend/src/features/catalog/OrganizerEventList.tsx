@@ -115,6 +115,11 @@ export function OrganizerEventList() {
                       Voir
                     </Link>
                   ) : null}
+                  {event.status === "PUBLISHED" ? (
+                    <Link href={`/organizer/evenements/${event.uuid}/controle`} className={buttonSecondary}>
+                      Contrôle
+                    </Link>
+                  ) : null}
                   {event.status === "DRAFT" ? (
                     <button type="button" className={buttonPrimary} disabled={busy === event.uuid} onClick={() => publish(event.uuid)}>
                       {busy === event.uuid ? "Publication…" : "Publier"}

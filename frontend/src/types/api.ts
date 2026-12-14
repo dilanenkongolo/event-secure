@@ -168,3 +168,49 @@ export type Ticket = {
   issued_at: string;
   used_at: string | null;
 };
+
+// ---------- Contrôle d'accès (M8) ----------
+
+export type ScanResult = "ACCEPTED" | "ALREADY_USED" | "INVALID" | "WRONG_EVENT" | "CANCELLED" | "NOT_ASSIGNED";
+
+export type ControllerEvent = {
+  uuid: string;
+  title: string;
+  starts_at: string;
+  ends_at: string;
+  venue: { name: string; city: string } | null;
+  gate: string | null;
+  scan_opens_at: string;
+  scan_closes_at: string;
+  scan_open: boolean;
+  entries: number;
+  expected: number;
+};
+
+export type ScanVerdict = {
+  result: ScanResult;
+  message: string;
+  ticket?: { reference: string; attendee_name: string; category: string };
+  first_scan?: { scanned_at: string; gate: string; controller: string | null } | null;
+  event?: { title: string | null; starts_at: string | null };
+};
+
+export type ScanHistoryItem = {
+  uuid: string;
+  result: ScanResult;
+  gate: string;
+  scanned_at: string;
+  event: string | null;
+  ticket: { reference: string; attendee_name: string } | null;
+};
+
+export type ControllerAssignment = {
+  agent: { uuid: string; name: string; email: string };
+  gate: string | null;
+  entries: number;
+};
+
+export type AccessStats = {
+  tickets: { valid: number; used: number; cancelled: number };
+  scans: Record<ScanResult, number>;
+};

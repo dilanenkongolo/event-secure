@@ -11,7 +11,9 @@ const navLink = (active: boolean) =>
     active ? "bg-soft text-foreground" : "text-muted hover:text-foreground"
   }`;
 
-function NavLinks({ organizer, signedIn, pathname }: { organizer: boolean; signedIn: boolean; pathname: string }) {
+type NavProps = { organizer: boolean; controller: boolean; signedIn: boolean; pathname: string };
+
+function NavLinks({ organizer, controller, signedIn, pathname }: NavProps) {
   return (
     <nav aria-label="Navigation principale" className="flex items-center gap-1">
       <Link href="/evenements" className={navLink(pathname.startsWith("/evenements"))}>
@@ -27,6 +29,11 @@ function NavLinks({ organizer, signedIn, pathname }: { organizer: boolean; signe
           Mes billets
         </Link>
       ) : null}
+      {controller ? (
+        <Link href="/controle" className={navLink(pathname.startsWith("/controle"))}>
+          Contrôle
+        </Link>
+      ) : null}
       {organizer ? (
         <Link href="/organizer" className={navLink(pathname === "/organizer")}>
           Mes événements
@@ -36,8 +43,8 @@ function NavLinks({ organizer, signedIn, pathname }: { organizer: boolean; signe
   );
 }
 
-function ActiveNavLinks({ organizer, signedIn }: { organizer: boolean; signedIn: boolean }) {
-  return <NavLinks organizer={organizer} signedIn={signedIn} pathname={usePathname()} />;
+function ActiveNavLinks(props: Omit<NavProps, "pathname">) {
+  return <NavLinks {...props} pathname={usePathname()} />;
 }
 
 export function SiteHeader() {
@@ -57,6 +64,7 @@ export function SiteHeader() {
   }
 
   const organizer = isApprovedOrganizer(user);
+  const controller = !!user && user.roles.includes("controller");
 
   return (
     <header className="sticky top-0 z-20 border-b border-line bg-background/90 backdrop-blur">
@@ -69,8 +77,8 @@ export function SiteHeader() {
         </Link>
 
         {/* L'URL courante n'est connue qu'à la requête : le reste du header reste statique */}
-        <Suspense fallback={<NavLinks organizer={organizer} signedIn={!!user} pathname="" />}>
-          <ActiveNavLinks organizer={organizer} signedIn={!!user} />
+        <Suspense fallback={<NavLinks organizer={organizer} controller={controller} signedIn={!!user} pathname="" />}>
+          <ActiveNavLinks organizer={organizer} controller={controller} signedIn={!!user} />
         </Suspense>
 
         <div className="ml-auto flex items-center gap-2">
