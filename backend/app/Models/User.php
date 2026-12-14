@@ -17,7 +17,7 @@ use Laravel\Sanctum\HasApiTokens;
 use Spatie\Permission\Traits\HasRoles;
 
 #[Fillable(['name', 'email', 'phone', 'password'])]
-#[Hidden(['id', 'password', 'remember_token', 'mfa_secret'])]
+#[Hidden(['id', 'password', 'remember_token', 'mfa_secret', 'mfa_last_timestep'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
@@ -55,6 +55,8 @@ class User extends Authenticatable
             'phone' => 'encrypted',
             'mfa_secret' => 'encrypted',
             'mfa_enabled' => 'boolean',
+            'mfa_confirmed_at' => 'datetime',
+            'mfa_last_timestep' => 'integer',
             'status' => UserStatus::class,
         ];
     }
@@ -68,6 +70,15 @@ class User extends Authenticatable
     public function isActive(): bool
     {
         return $this->status === UserStatus::Active;
+    }
+
+    /**
+     * MFA obligatoire pour les rôles à privilèges (dossier d'architecture, M1) :
+     * organisateur, agent de contrôle, administrateur.
+     */
+    public function requiresMfa(): bool
+    {
+        return $this->hasAnyRole([Role::Organizer->value, Role::Controller->value, Role::Admin->value]);
     }
 
     /**

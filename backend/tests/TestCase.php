@@ -5,10 +5,12 @@ namespace Tests;
 use App\Enums\Role;
 use App\Models\OrganizerProfile;
 use App\Models\User;
+use App\Services\Auth\MfaService;
 use Database\Seeders\RoleSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
+use PragmaRX\Google2FA\Google2FA;
 use RuntimeException;
 
 abstract class TestCase extends BaseTestCase
@@ -51,11 +53,29 @@ abstract class TestCase extends BaseTestCase
         return $user;
     }
 
+    /** Organisateur validé, MFA active (obligatoire pour accéder à l'espace organisateur). */
     protected function approvedOrganizer(): User
     {
         $user = $this->userWithRole(Role::Organizer);
         OrganizerProfile::factory()->for($user)->create();
 
+        return $this->enableMfa($user);
+    }
+
+    /** Active la MFA directement en base, sans consommer de code (le code courant reste utilisable). */
+    protected function enableMfa(User $user): User
+    {
+        $user->forceFill([
+            'mfa_secret' => app(Google2FA::class)->generateSecretKey(32),
+            'mfa_enabled' => true,
+            'mfa_confirmed_at' => now(),
+        ])->save();
+
         return $user->refresh();
+    }
+
+    protected function totp(User $user): string
+    {
+        return app(MfaService::class)->currentCode($user->mfa_secret);
     }
 }

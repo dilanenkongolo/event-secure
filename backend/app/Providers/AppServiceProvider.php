@@ -44,6 +44,9 @@ class AppServiceProvider extends ServiceProvider
         // Couche grossière par IP ; le blocage fin e-mail + IP est fait par LoginThrottle
         RateLimiter::for('login', fn (Request $request) => Limit::perMinute(20)->by($request->ip()));
 
+        // Second facteur : 10 essais par minute et par IP, en plus des 5 essais par connexion en attente
+        RateLimiter::for('mfa', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
+
         RateLimiter::for('register', fn (Request $request) => Limit::perHour(10)->by($request->ip()));
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)

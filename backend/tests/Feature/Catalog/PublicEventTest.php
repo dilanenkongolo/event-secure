@@ -29,7 +29,8 @@ class PublicEventTest extends TestCase
     {
         $goma = Venue::factory()->create(['city' => 'Goma']);
         $match = Event::factory()->published()->for($goma)->create(['title' => 'Festival Amani']);
-        Event::factory()->published()->create(['title' => 'Festival Amani bis']);
+        // Ville fixée : la factory tire au hasard une ville qui peut être Goma
+        Event::factory()->published()->for(Venue::factory()->create(['city' => 'Kinshasa']))->create(['title' => 'Festival Amani bis']);
 
         $this->getJson('/api/v1/events?city=goma&q=amani')
             ->assertOk()

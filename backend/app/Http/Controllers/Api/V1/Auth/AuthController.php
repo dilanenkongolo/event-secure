@@ -8,7 +8,9 @@ use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Services\Auth\LoginSession;
 use App\Services\Auth\LoginThrottle;
+use App\Services\Auth\MfaChallenge;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
@@ -23,7 +25,11 @@ use Illuminate\Validation\ValidationException;
  */
 class AuthController extends Controller
 {
-    public function __construct(private readonly LoginThrottle $throttle) {}
+    public function __construct(
+        private readonly LoginThrottle $throttle,
+        private readonly MfaChallenge $challenge,
+        private readonly LoginSession $sessions,
+    ) {}
 
     public function register(RegisterRequest $request): JsonResponse
     {
@@ -34,8 +40,7 @@ class AuthController extends Controller
             return $user;
         });
 
-        Auth::guard('web')->login($user);
-        $request->session()->regenerate();
+        $this->sessions->open($request, $user, false);
 
         return UserResource::make($user->load('organizerProfile'))
             ->response()
@@ -52,9 +57,10 @@ class AuthController extends Controller
             ])->status(429);
         }
 
-        $credentials = $request->only(['email', 'password']);
+        $guard = Auth::guard('web');
 
-        if (! Auth::guard('web')->attempt($credentials, $request->boolean('remember'))) {
+        // validate() vérifie le mot de passe sans ouvrir de session
+        if (! $guard->validate($request->only(['email', 'password']))) {
             $this->throttle->hit($request);
 
             // Message générique : on ne révèle pas si le compte existe
@@ -62,10 +68,9 @@ class AuthController extends Controller
         }
 
         /** @var User $user */
-        $user = Auth::guard('web')->user();
+        $user = $guard->getLastAttempted();
 
         if (! $user->isActive()) {
-            Auth::guard('web')->logout();
             $this->throttle->hit($request);
 
             throw ValidationException::withMessages(['email' => __('auth.failed')]);
@@ -73,9 +78,14 @@ class AuthController extends Controller
 
         $this->throttle->clear($request);
 
-        // Nouvel identifiant de session : protège contre la fixation de session
-        $request->session()->regenerate();
-        $user->forceFill(['last_login_at' => now()])->save();
+        if ($user->mfa_enabled) {
+            // Mot de passe correct, mais la session ne s'ouvre qu'après le second facteur
+            $this->challenge->start($request, $user, $request->boolean('remember'));
+
+            return response()->json(['mfa_required' => true]);
+        }
+
+        $this->sessions->open($request, $user, $request->boolean('remember'));
 
         return UserResource::make($user->load('organizerProfile'))->response();
     }
