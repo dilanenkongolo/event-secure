@@ -19,7 +19,10 @@ Laravel 13 remplace Laravel 11 prévu au dossier : Laravel 11 ne reçoit plus de
 - Node.js 22 ou plus récent
 - Git
 
-PHP et Composer ne sont pas nécessaires sur la machine : ils tournent dans les conteneurs.
+PHP et Composer ne sont pas nécessaires sur la machine : ils tournent dans le conteneur `php`.
+Ne tapez donc pas `php artisan …` directement : utilisez `.\artisan …` et `.\composer …` à la racine du projet
+(fichiers `artisan.cmd` et `composer.cmd`, équivalents de `docker compose exec php php artisan …` et `docker compose exec php composer …` ;
+ils marchent dans PowerShell sans modifier la politique d'exécution des scripts).
 
 ## Démarrage
 
@@ -29,9 +32,9 @@ Première installation :
 Copy-Item .env.example .env   # puis changer les mots de passe
 Copy-Item backend\.env.example backend\.env
 docker compose up -d --build
-docker compose exec php composer install
-docker compose exec php php artisan key:generate
-docker compose exec php php artisan migrate
+.\composer install
+.\artisan key:generate
+.\artisan migrate --seed
 cd frontend; npm install
 ```
 
@@ -57,8 +60,8 @@ docker compose --profile app up -d
 ## Données de démonstration et tests
 
 ```powershell
-docker compose exec php php artisan migrate:fresh --seed   # rôles, lieux, catégories, comptes et événements de démo
-docker compose exec php php artisan test                   # sur la base event_test, jamais sur la base de dev
+.\artisan migrate:fresh --seed   # rôles, lieux, catégories, comptes et événements de démo
+.\artisan test                   # sur la base event_test, jamais sur la base de dev
 ```
 
 Comptes créés par `DemoSeeder` (refusé en production), mot de passe `SEED_DEMO_PASSWORD` ou `EventSecure2026!` par défaut :
