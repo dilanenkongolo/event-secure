@@ -214,3 +214,16 @@ export type AccessStats = {
   tickets: { valid: number; used: number; cancelled: number };
   scans: Record<ScanResult, number>;
 };
+
+export type NotificationLevel = "info" | "success" | "warning" | "danger";
+
+export type AppNotification = {
+  id: string;
+  kind: string;
+  title: string;
+  body: string;
+  url: string | null;
+  level: NotificationLevel;
+  read_at: string | null;
+  created_at: string;
+};

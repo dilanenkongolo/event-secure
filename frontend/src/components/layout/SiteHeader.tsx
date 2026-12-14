@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { buttonGhost, buttonPrimary, buttonSecondary } from "@/components/ui/styles";
 import { isApprovedOrganizer, needsMfaSetup, useAuth } from "@/features/auth/AuthProvider";
+import { NotificationBell } from "@/features/notifications/NotificationBell";
 
 const navLink = (active: boolean) =>
   `rounded-md px-3 py-2 text-sm font-medium transition-colors ${
@@ -101,6 +102,7 @@ export function SiteHeader() {
                   <span aria-hidden>+</span> Créer un événement
                 </Link>
               ) : null}
+              <NotificationBell />
               <Link
                 href="/compte/securite"
                 className="hidden max-w-44 items-center gap-1.5 truncate text-sm text-muted hover:text-foreground md:inline-flex"

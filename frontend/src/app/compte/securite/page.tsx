@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Suspense } from "react";
+import { PasswordChangeForm } from "@/features/auth/PasswordChangeForm";
 import { SecuritySettings } from "@/features/auth/SecuritySettings";
 
 export const metadata: Metadata = { title: "Sécurité du compte" };
@@ -13,6 +14,9 @@ export default function Page() {
       <Suspense fallback={<div className="h-64 animate-pulse rounded-2xl bg-soft" />}>
         <SecuritySettings />
       </Suspense>
+      <div className="mt-8">
+        <PasswordChangeForm />
+      </div>
     </main>
   );
 }
