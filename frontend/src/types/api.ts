@@ -98,3 +98,51 @@ export type MfaSetup = {
 
 /** Erreurs de validation Laravel (HTTP 422). */
 export type ValidationErrors = Record<string, string[]>;
+
+// ---------- Commandes et paiements (M5, M6) ----------
+
+export type OrderStatus = "PENDING" | "PAID" | "EXPIRED" | "CANCELLED" | "REFUNDED";
+
+export type PaymentStatus = "INITIATED" | "PENDING" | "SUCCEEDED" | "FAILED" | "DISPUTED" | "REFUNDED";
+
+export type PaymentMethod = {
+  code: string;
+  name: string;
+  channel: "MOBILE_MONEY" | "CREDIT_CARD";
+  currencies: Currency[];
+};
+
+export type Payment = {
+  uuid: string;
+  method: string;
+  status: PaymentStatus;
+  amount: number;
+  currency: Currency;
+  /** Présente tant que la tentative est ouverte. */
+  payment_url: string | null;
+  payer_phone: string | null;
+  paid_at: string | null;
+  created_at: string;
+};
+
+export type Order = {
+  uuid: string;
+  reference: string;
+  status: OrderStatus;
+  payable: boolean;
+  currency: Currency;
+  /** Total en unités mineures, calculé par le serveur. */
+  total_amount: number;
+  expires_at: string;
+  paid_at: string | null;
+  created_at: string;
+  event?: {
+    uuid: string;
+    title: string;
+    starts_at: string;
+    venue: { name: string; city: string } | null;
+  };
+  tickets_count?: number;
+  items?: { ticket_type: { uuid: string; name: string }; attendee_name: string; unit_price: number }[];
+  payments?: Payment[];
+};

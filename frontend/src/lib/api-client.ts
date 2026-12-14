@@ -45,10 +45,12 @@ type RequestOptions = {
   method?: "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
   body?: unknown;
   signal?: AbortSignal;
+  /** En-têtes supplémentaires (ex. Idempotency-Key). */
+  headers?: Record<string, string>;
 };
 
-async function send(path: string, { method = "GET", body, signal }: RequestOptions): Promise<Response> {
-  const headers: Record<string, string> = { Accept: "application/json" };
+async function send(path: string, { method = "GET", body, signal, headers: extra }: RequestOptions): Promise<Response> {
+  const headers: Record<string, string> = { ...extra, Accept: "application/json" };
 
   if (body !== undefined) headers["Content-Type"] = "application/json";
 

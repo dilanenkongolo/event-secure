@@ -2,8 +2,9 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { TicketPicker } from "@/features/checkout/TicketPicker";
 import { fetchPublic } from "@/lib/api-server";
-import { formatDateTime, formatMoney, formatTime } from "@/lib/format";
+import { formatDateTime, formatTime } from "@/lib/format";
 import type { EventSummary, Resource } from "@/types/api";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -77,20 +78,7 @@ async function EventDetail({ params }: { params: PageProps<"/evenements/[uuid]">
         <h2 id="billets" className="text-xl font-semibold">
           Billets
         </h2>
-        <ul className="divide-y divide-line rounded-2xl border border-line">
-          {(event.ticket_types ?? []).map((type) => (
-            <li key={type.uuid} className="flex flex-wrap items-center gap-3 p-4">
-              <div className="flex flex-col">
-                <span className="font-medium">{type.name}</span>
-                <span className="text-xs text-muted">
-                  {type.available > 0 ? `${type.available} place(s) disponible(s)` : "Complet"} · {type.max_per_order} max. par commande
-                </span>
-              </div>
-              <span className="ml-auto text-lg font-semibold">{formatMoney(type.price, type.currency)}</span>
-            </li>
-          ))}
-        </ul>
-        <p className="text-sm text-muted">La commande en ligne arrive avec le module de paiement.</p>
+        <TicketPicker eventUuid={event.uuid} ticketTypes={event.ticket_types ?? []} />
       </section>
     </article>
   );

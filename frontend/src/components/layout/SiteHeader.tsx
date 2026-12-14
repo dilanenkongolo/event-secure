@@ -11,12 +11,17 @@ const navLink = (active: boolean) =>
     active ? "bg-soft text-foreground" : "text-muted hover:text-foreground"
   }`;
 
-function NavLinks({ organizer, pathname }: { organizer: boolean; pathname: string }) {
+function NavLinks({ organizer, signedIn, pathname }: { organizer: boolean; signedIn: boolean; pathname: string }) {
   return (
     <nav aria-label="Navigation principale" className="flex items-center gap-1">
       <Link href="/evenements" className={navLink(pathname.startsWith("/evenements"))}>
         Événements
       </Link>
+      {signedIn ? (
+        <Link href="/commandes" className={navLink(pathname.startsWith("/commandes"))}>
+          Mes commandes
+        </Link>
+      ) : null}
       {organizer ? (
         <Link href="/organizer" className={navLink(pathname === "/organizer")}>
           Mes événements
@@ -26,8 +31,8 @@ function NavLinks({ organizer, pathname }: { organizer: boolean; pathname: strin
   );
 }
 
-function ActiveNavLinks({ organizer }: { organizer: boolean }) {
-  return <NavLinks organizer={organizer} pathname={usePathname()} />;
+function ActiveNavLinks({ organizer, signedIn }: { organizer: boolean; signedIn: boolean }) {
+  return <NavLinks organizer={organizer} signedIn={signedIn} pathname={usePathname()} />;
 }
 
 export function SiteHeader() {
@@ -59,8 +64,8 @@ export function SiteHeader() {
         </Link>
 
         {/* L'URL courante n'est connue qu'à la requête : le reste du header reste statique */}
-        <Suspense fallback={<NavLinks organizer={organizer} pathname="" />}>
-          <ActiveNavLinks organizer={organizer} />
+        <Suspense fallback={<NavLinks organizer={organizer} signedIn={!!user} pathname="" />}>
+          <ActiveNavLinks organizer={organizer} signedIn={!!user} />
         </Suspense>
 
         <div className="ml-auto flex items-center gap-2">

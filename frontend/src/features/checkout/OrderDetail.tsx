@@ -1,0 +1,265 @@
+"use client";
+
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Alert } from "@/components/ui/Alert";
+import { buttonPrimary, buttonSecondary } from "@/components/ui/styles";
+import { orderStatusLabel, orderStatusTone, paymentStatusLabel, safePaymentUrl } from "@/features/checkout/status";
+import { useSignedIn } from "@/features/checkout/useSignedIn";
+import { ApiError, api } from "@/lib/api-client";
+import { formatDateTime, formatMoney } from "@/lib/format";
+import type { Order, Payment, PaymentMethod, Resource } from "@/types/api";
+
+/** Vérification après retour de la page de paiement : toutes les 4 s pendant 2 minutes. */
+const POLL_INTERVAL_MS = 4000;
+const POLL_MAX = 30;
+
+export function OrderDetail({ uuid }: { uuid: string }) {
+  const user = useSignedIn();
+  const searchParams = useSearchParams();
+  const returning = searchParams.get("retour") === "1";
+
+  const [order, setOrder] = useState<Order | null | undefined>();
+  const [methods, setMethods] = useState<PaymentMethod[]>([]);
+  const [method, setMethod] = useState<string>("");
+  const [error, setError] = useState<string | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  // Une clé par tentative : réutilisée si la même tentative est renvoyée (réseau coupé)
+  const idempotencyKey = useRef<string | null>(null);
+
+  const load = useCallback(
+    () =>
+      api<Resource<Order>>(`/orders/${uuid}`)
+        .then(({ data }) => setOrder(data))
+        .catch((e) => (e instanceof ApiError && e.status === 404 ? setOrder(null) : setError(e.message))),
+    [uuid],
+  );
+
+  useEffect(() => {
+    if (user) load();
+  }, [user, load]);
+
+  const currency = order?.currency;
+  const payable = order?.payable ?? false;
+
+  useEffect(() => {
+    if (!currency || !payable) return;
+    let cancelled = false;
+    api<{ data: PaymentMethod[] }>(`/payment-methods?currency=${currency}`)
+      .then(({ data }) => !cancelled && setMethods(data))
+      .catch(() => !cancelled && setMethods([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [currency, payable]);
+
+  useEffect(() => {
+    if (!payable) return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [payable]);
+
+  const latest: Payment | undefined = order?.payments?.[0];
+  const awaiting = latest !== undefined && (latest.status === "PENDING" || latest.status === "INITIATED");
+  const latestUuid = awaiting ? latest.uuid : null;
+
+  // Retour de la page de paiement : seule l'API, après vérification auprès de l'agrégateur, fait foi
+  useEffect(() => {
+    if (!returning || !latestUuid) return;
+    let tries = 0;
+    let stopped = false;
+    const timer = setInterval(async () => {
+      tries++;
+      try {
+        const { data } = await api<Resource<Payment>>(`/payments/${latestUuid}`);
+        if (data.status !== "PENDING" && data.status !== "INITIATED") {
+          stopped = true;
+          clearInterval(timer);
+          await load();
+        }
+      } catch {
+        // Erreur passagère : nouvel essai au prochain tour
+      }
+      if (tries >= POLL_MAX && !stopped) clearInterval(timer);
+    }, POLL_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [returning, latestUuid, load]);
+
+  async function pay() {
+    if (!method) return;
+    setError(null);
+    setBusy(true);
+    idempotencyKey.current ??= crypto.randomUUID();
+    try {
+      const { data } = await api<Resource<Payment>>(`/orders/${uuid}/payments`, {
+        method: "POST",
+        body: { method },
+        headers: { "Idempotency-Key": idempotencyKey.current },
+      });
+      idempotencyKey.current = null;
+      const target = safePaymentUrl(data.payment_url);
+      if (!target) throw new Error("Adresse de paiement refusée.");
+      window.location.assign(target);
+    } catch (e) {
+      if (e instanceof ApiError) idempotencyKey.current = null;
+      setError(e instanceof Error ? e.message : "Le paiement n’a pas pu démarrer.");
+      setBusy(false);
+      if (e instanceof ApiError && e.status === 409) load();
+    }
+  }
+
+  async function cancel() {
+    if (!window.confirm("Annuler cette commande et libérer les places ?")) return;
+    setBusy(true);
+    try {
+      const { data } = await api<Resource<Order>>(`/orders/${uuid}/cancel`, { method: "POST" });
+      setOrder(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Annulation impossible.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (order === null) return <Alert tone="error">Commande introuvable.</Alert>;
+  if (order === undefined) {
+    return error ? <Alert tone="error">{error}</Alert> : <div className="h-96 animate-pulse rounded-2xl bg-soft" />;
+  }
+
+  const remaining = Math.max(0, new Date(order.expires_at).getTime() - now);
+  const minutes = Math.floor(remaining / 60000);
+  const seconds = Math.floor((remaining % 60000) / 1000);
+
+  return (
+    <div className="flex flex-col gap-6">
+      <header className="flex flex-wrap items-start gap-3">
+        <div className="flex flex-col gap-1">
+          <p className="text-sm text-muted">Commande {order.reference}</p>
+          <h1 className="text-2xl font-semibold tracking-tight">{order.event?.title}</h1>
+          {order.event ? (
+            <p className="text-sm text-muted first-letter:uppercase">
+              {formatDateTime(order.event.starts_at)}
+              {order.event.venue ? ` · ${order.event.venue.name}, ${order.event.venue.city}` : ""}
+            </p>
+          ) : null}
+        </div>
+        <span className={`ml-auto rounded-full px-3 py-1 text-sm font-medium ${orderStatusTone[order.status]}`}>
+          {orderStatusLabel[order.status]}
+        </span>
+      </header>
+
+      {awaiting ? (
+        <Alert>
+          {returning
+            ? "Vérification du paiement en cours auprès de l’opérateur… Cette page se met à jour automatiquement."
+            : "Un paiement est en attente de confirmation par l’opérateur."}
+        </Alert>
+      ) : null}
+      {order.status === "PAID" ? (
+        <Alert tone="success">Paiement confirmé. Vos billets seront émis et disponibles dans votre espace.</Alert>
+      ) : null}
+      {latest?.status === "FAILED" && order.payable ? (
+        <Alert tone="error">Le dernier paiement a échoué. Vous pouvez réessayer, avec le même moyen ou un autre.</Alert>
+      ) : null}
+      {latest?.status === "DISPUTED" ? (
+        <Alert tone="error">
+          Votre paiement est en cours de vérification par nos équipes : le montant reçu ne correspond pas ou les places ne
+          sont plus disponibles. Vous serez remboursé si nécessaire.
+        </Alert>
+      ) : null}
+      {error ? <Alert tone="error">{error}</Alert> : null}
+
+      <section aria-labelledby="billets" className="flex flex-col gap-2">
+        <h2 id="billets" className="text-lg font-semibold">
+          Billets
+        </h2>
+        <ul className="divide-y divide-line rounded-2xl border border-line">
+          {order.items?.map((item, i) => (
+            <li key={i} className="flex items-center gap-3 p-4">
+              <div className="flex flex-col">
+                <span className="font-medium">{item.attendee_name}</span>
+                <span className="text-xs text-muted">{item.ticket_type.name}</span>
+              </div>
+              <span className="ml-auto">{formatMoney(item.unit_price, order.currency)}</span>
+            </li>
+          ))}
+          <li className="flex items-center gap-3 p-4 font-semibold">
+            Total
+            <span className="ml-auto text-lg">{formatMoney(order.total_amount, order.currency)}</span>
+          </li>
+        </ul>
+      </section>
+
+      {order.payable ? (
+        <section aria-labelledby="paiement" className="flex flex-col gap-3">
+          <div className="flex flex-wrap items-baseline gap-2">
+            <h2 id="paiement" className="text-lg font-semibold">
+              Paiement
+            </h2>
+            <p className="text-sm text-muted" aria-live="off">
+              Places réservées encore {minutes} min {String(seconds).padStart(2, "0")} s
+            </p>
+          </div>
+          <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
+            <legend className="sr-only">Moyen de paiement</legend>
+            {methods.map((m) => (
+              <label
+                key={m.code}
+                className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${
+                  method === m.code ? "border-brand bg-lime/40" : "border-line hover:bg-soft"
+                }`}
+              >
+                <input
+                  type="radio"
+                  name="method"
+                  value={m.code}
+                  checked={method === m.code}
+                  onChange={() => {
+                    setMethod(m.code);
+                    idempotencyKey.current = null;
+                  }}
+                />
+                <span className="font-medium">{m.name}</span>
+                <span className="ml-auto text-xs text-muted">{m.channel === "CREDIT_CARD" ? "Carte" : "Mobile money"}</span>
+              </label>
+            ))}
+          </fieldset>
+          <div className="flex flex-wrap gap-3">
+            <button type="button" className={buttonPrimary} onClick={pay} disabled={!method || busy || remaining === 0}>
+              {busy ? "Redirection…" : `Payer ${formatMoney(order.total_amount, order.currency)}`}
+            </button>
+            <button type="button" className={buttonSecondary} onClick={cancel} disabled={busy}>
+              Annuler la commande
+            </button>
+          </div>
+          <p className="text-xs text-muted">
+            Vous serez redirigé vers la page sécurisée de l’opérateur. EVENT SECURE ne voit ni ne stocke vos
+            informations de carte ou votre code mobile money.
+          </p>
+        </section>
+      ) : null}
+
+      {order.payments && order.payments.length > 0 ? (
+        <section aria-labelledby="tentatives" className="flex flex-col gap-2">
+          <h2 id="tentatives" className="text-sm font-semibold text-muted">
+            Tentatives de paiement
+          </h2>
+          <ul className="text-sm text-muted">
+            {order.payments.map((p) => (
+              <li key={p.uuid}>
+                {formatDateTime(p.created_at)} · {p.method.replace("_", " ")} · {paymentStatusLabel[p.status]}
+                {p.payer_phone ? ` · ${p.payer_phone}` : ""}
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+
+      <Link href="/commandes" className="text-sm text-muted hover:text-foreground">
+        ← Toutes mes commandes
+      </Link>
+    </div>
+  );
+}
