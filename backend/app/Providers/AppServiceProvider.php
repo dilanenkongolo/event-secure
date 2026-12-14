@@ -2,23 +2,51 @@
 
 namespace App\Providers;
 
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
+use Illuminate\Validation\Rules\Password;
 
 class AppServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
     public function register(): void
     {
         //
     }
 
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        //
+        // Attribut inconnu, relation chargée paresseusement ou valeur ignorée : erreur en développement
+        Model::shouldBeStrict(! $this->app->isProduction());
+
+        $this->configurePasswords();
+        $this->configureRateLimiting();
+    }
+
+    /**
+     * 12 caractères minimum, refusé s'il figure dans une fuite connue (M1, OWASP A07).
+     * La vérification « uncompromised » interroge Have I Been Pwned par k-anonymat :
+     * seuls les 5 premiers caractères de l'empreinte SHA-1 quittent le serveur.
+     */
+    private function configurePasswords(): void
+    {
+        Password::defaults(function () {
+            $rule = Password::min(12)->max(255)->letters()->mixedCase()->numbers();
+
+            return $this->app->runningUnitTests() ? $rule : $rule->uncompromised();
+        });
+    }
+
+    private function configureRateLimiting(): void
+    {
+        // Couche grossière par IP ; le blocage fin e-mail + IP est fait par LoginThrottle
+        RateLimiter::for('login', fn (Request $request) => Limit::perMinute(20)->by($request->ip()));
+
+        RateLimiter::for('register', fn (Request $request) => Limit::perHour(10)->by($request->ip()));
+
+        RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)
+            ->by($request->user()?->getAuthIdentifier() ?: $request->ip()));
     }
 }

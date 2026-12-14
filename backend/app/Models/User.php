@@ -2,32 +2,80 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
+use App\Enums\OrganizerStatus;
+use App\Enums\Role;
+use App\Enums\UserStatus;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
 use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Laravel\Sanctum\HasApiTokens;
+use Spatie\Permission\Traits\HasRoles;
 
-#[Fillable(['name', 'email', 'password'])]
-#[Hidden(['password', 'remember_token'])]
+#[Fillable(['name', 'email', 'phone', 'password'])]
+#[Hidden(['id', 'password', 'remember_token', 'mfa_secret'])]
 class User extends Authenticatable
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, HasRoles, HasUuids, Notifiable;
+
+    protected $attributes = [
+        'status' => 'ACTIVE',
+        'mfa_enabled' => false,
+    ];
 
     /**
-     * Get the attributes that should be cast.
+     * Seule la colonne publique « uuid » est générée : la clé interne reste un bigint.
      *
+     * @return list<string>
+     */
+    public function uniqueIds(): array
+    {
+        return ['uuid'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'uuid';
+    }
+
+    /**
      * @return array<string, string>
      */
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'password' => 'hashed',
+            'phone' => 'encrypted',
+            'mfa_secret' => 'encrypted',
+            'mfa_enabled' => 'boolean',
+            'status' => UserStatus::class,
         ];
+    }
+
+    /** @return HasOne<OrganizerProfile, $this> */
+    public function organizerProfile(): HasOne
+    {
+        return $this->hasOne(OrganizerProfile::class);
+    }
+
+    public function isActive(): bool
+    {
+        return $this->status === UserStatus::Active;
+    }
+
+    /**
+     * Organisateur validé par un administrateur : seul cas où il peut créer des événements.
+     */
+    public function isApprovedOrganizer(): bool
+    {
+        return $this->hasRole(Role::Organizer->value)
+            && $this->organizerProfile?->status === OrganizerStatus::Approved;
     }
 }

@@ -1,0 +1,101 @@
+<?php
+
+namespace App\Models;
+
+use App\Enums\EventStatus;
+use Database\Factories\EventFactory;
+use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Hidden;
+use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Factories\HasFactory;
+use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\SoftDeletes;
+
+#[Fillable(['venue_id', 'category_id', 'title', 'description', 'starts_at', 'ends_at', 'doors_open_at'])]
+#[Hidden(['id', 'organizer_id', 'venue_id', 'category_id'])]
+class Event extends Model
+{
+    /** @use HasFactory<EventFactory> */
+    use HasFactory, HasUuids, SoftDeletes;
+
+    protected $attributes = [
+        'status' => 'DRAFT',
+    ];
+
+    /** @return list<string> */
+    public function uniqueIds(): array
+    {
+        return ['uuid'];
+    }
+
+    public function getRouteKeyName(): string
+    {
+        return 'uuid';
+    }
+
+    /** @return array<string, string> */
+    protected function casts(): array
+    {
+        return [
+            'status' => EventStatus::class,
+            'starts_at' => 'immutable_datetime',
+            'ends_at' => 'immutable_datetime',
+            'doors_open_at' => 'immutable_datetime',
+            'published_at' => 'immutable_datetime',
+            'cancelled_at' => 'immutable_datetime',
+        ];
+    }
+
+    /** @return BelongsTo<OrganizerProfile, $this> */
+    public function organizer(): BelongsTo
+    {
+        return $this->belongsTo(OrganizerProfile::class, 'organizer_id');
+    }
+
+    /** @return BelongsTo<Venue, $this> */
+    public function venue(): BelongsTo
+    {
+        return $this->belongsTo(Venue::class);
+    }
+
+    /** @return BelongsTo<EventCategory, $this> */
+    public function category(): BelongsTo
+    {
+        return $this->belongsTo(EventCategory::class, 'category_id');
+    }
+
+    /** @return HasMany<TicketType, $this> */
+    public function ticketTypes(): HasMany
+    {
+        return $this->hasMany(TicketType::class);
+    }
+
+    /**
+     * Événements visibles dans le catalogue public.
+     *
+     * @param  Builder<Event>  $query
+     */
+    public function scopePubliclyVisible(Builder $query): void
+    {
+        $query->where('status', EventStatus::Published);
+    }
+
+    public function isOwnedBy(User $user): bool
+    {
+        return $user->organizerProfile !== null
+            && $this->organizer_id === $user->organizerProfile->id;
+    }
+
+    /**
+     * Au moins une place vendue ou réservée : les dates et prix deviennent figés.
+     */
+    public function hasSales(): bool
+    {
+        return $this->ticketTypes()
+            ->where(fn (Builder $q) => $q->where('quantity_sold', '>', 0)->orWhere('quantity_reserved', '>', 0))
+            ->exists();
+    }
+}
