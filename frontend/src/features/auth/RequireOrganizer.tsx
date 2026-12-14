@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect } from "react";
 import { Alert } from "@/components/ui/Alert";
-import { isApprovedOrganizer, useAuth } from "@/features/auth/AuthProvider";
+import { isApprovedOrganizer, needsMfaSetup, useAuth } from "@/features/auth/AuthProvider";
 
 /**
  * Garde d'affichage pour l'espace organisateur. Ce n'est pas une protection :
@@ -21,6 +21,17 @@ export function RequireOrganizer({ children }: { children: React.ReactNode }) {
 
   if (user === undefined || user === null) {
     return <div className="h-96 animate-pulse rounded-2xl bg-soft" aria-busy="true" />;
+  }
+
+  if (needsMfaSetup(user)) {
+    return (
+      <Alert tone="error">
+        La double authentification est obligatoire pour l&apos;espace organisateur.{" "}
+        <Link href="/compte/securite?obligatoire=1" className="font-medium underline">
+          L&apos;activer maintenant
+        </Link>
+      </Alert>
+    );
   }
 
   if (!isApprovedOrganizer(user)) {

@@ -71,6 +71,8 @@ Comptes créés par `DemoSeeder` (refusé en production), mot de passe `SEED_DEM
 | agent@event-secure.test | controller |
 | client@event-secure.test | client |
 
+La double authentification (TOTP) est obligatoire pour les rôles organizer, controller et admin. À la première connexion, ces comptes sont envoyés vers « Sécurité du compte » pour scanner le QR Code avec une application d'authentification (Google Authenticator, Aegis…). `migrate:fresh --seed` la désactive de nouveau.
+
 ## Services Docker
 
 | Service | Rôle |

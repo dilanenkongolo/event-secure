@@ -13,6 +13,8 @@ export type User = {
   email_verified: boolean;
   status: "ACTIVE" | "SUSPENDED";
   mfa_enabled: boolean;
+  /** Rôle à privilèges : la MFA doit être activée pour accéder à son espace. */
+  mfa_required: boolean;
   roles: RoleName[];
   organizer?: {
     uuid: string;
@@ -76,6 +78,23 @@ export type CursorPage<T> = {
 };
 
 export type Resource<T> = { data: T };
+
+/** Réponse de POST /auth/login : session ouverte, ou second facteur attendu. */
+export type LoginResponse = Resource<User> | { mfa_required: true };
+
+export type MfaStatus = {
+  enabled: boolean;
+  required: boolean;
+  confirmed_at: string | null;
+  recovery_codes_remaining: number;
+};
+
+export type MfaSetup = {
+  secret: string;
+  otpauth_uri: string;
+  /** QR Code SVG en data URI (affiché par <img>, jamais injecté dans le DOM). */
+  qr_svg: string;
+};
 
 /** Erreurs de validation Laravel (HTTP 422). */
 export type ValidationErrors = Record<string, string[]>;

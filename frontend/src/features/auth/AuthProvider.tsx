@@ -68,8 +68,14 @@ export function isApprovedOrganizer(user: User | null | undefined): boolean {
   return !!user && user.roles.includes("organizer") && user.organizer?.status === "APPROVED";
 }
 
+/** Rôle à privilèges sans MFA : l'activation passe avant tout le reste. */
+export function needsMfaSetup(user: User | null | undefined): boolean {
+  return !!user && user.mfa_required && !user.mfa_enabled;
+}
+
 /** Page d'arrivée après connexion, selon le rôle. */
 export function homeFor(user: User): string {
+  if (needsMfaSetup(user)) return "/compte/securite?obligatoire=1";
   if (user.roles.includes("organizer")) return "/organizer";
   if (user.roles.includes("admin")) return "/admin";
   if (user.roles.includes("controller")) return "/controle";

@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Suspense, useState } from "react";
 import { buttonGhost, buttonPrimary, buttonSecondary } from "@/components/ui/styles";
-import { isApprovedOrganizer, useAuth } from "@/features/auth/AuthProvider";
+import { isApprovedOrganizer, needsMfaSetup, useAuth } from "@/features/auth/AuthProvider";
 
 const navLink = (active: boolean) =>
   `rounded-md px-3 py-2 text-sm font-medium transition-colors ${
@@ -83,9 +83,16 @@ export function SiteHeader() {
                   <span aria-hidden>+</span> Créer un événement
                 </Link>
               ) : null}
-              <span className="hidden max-w-40 truncate text-sm text-muted md:inline" title={user.email}>
+              <Link
+                href="/compte/securite"
+                className="hidden max-w-44 items-center gap-1.5 truncate text-sm text-muted hover:text-foreground md:inline-flex"
+                title={`${user.email} · Sécurité du compte`}
+              >
+                {needsMfaSetup(user) ? (
+                  <span className="size-2 shrink-0 rounded-full bg-danger" aria-label="Double authentification à activer" />
+                ) : null}
                 {user.name}
-              </span>
+              </Link>
               <button type="button" onClick={handleLogout} disabled={leaving} className={buttonSecondary}>
                 {leaving ? "Déconnexion…" : "Déconnexion"}
               </button>

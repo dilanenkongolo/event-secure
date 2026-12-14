@@ -14,6 +14,8 @@ export class ApiError extends Error {
     public readonly status: number,
     message: string,
     public readonly errors: ValidationErrors = {},
+    /** Code applicatif renvoyé par l'API (ex. « mfa_setup_required »). */
+    public readonly code?: string,
   ) {
     super(message);
     this.name = "ApiError";
@@ -94,7 +96,9 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
   const payload = await response.json().catch(() => null);
 
   if (!response.ok) {
-    throw new ApiError(response.status, messageFor(response.status, payload), payload?.errors ?? {});
+    // Les messages des codes applicatifs (MFA) sont rédigés côté API pour l'utilisateur
+    const message = payload?.code && payload?.message ? payload.message : messageFor(response.status, payload);
+    throw new ApiError(response.status, message, payload?.errors ?? {}, payload?.code);
   }
 
   return payload as T;
