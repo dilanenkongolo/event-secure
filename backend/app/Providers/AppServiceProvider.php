@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Services\Payment\GatewayRegistry;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -13,7 +14,7 @@ class AppServiceProvider extends ServiceProvider
 {
     public function register(): void
     {
-        //
+        $this->app->singleton(GatewayRegistry::class);
     }
 
     public function boot(): void
@@ -48,6 +49,12 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('mfa', fn (Request $request) => Limit::perMinute(10)->by($request->ip()));
 
         RateLimiter::for('register', fn (Request $request) => Limit::perHour(10)->by($request->ip()));
+
+        // Anti-accaparement : création de commandes et tentatives de paiement limitées par compte
+        RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(10)->by('orders:'.$request->user()?->getAuthIdentifier()));
+        RateLimiter::for('payments', fn (Request $request) => Limit::perMinute(10)->by('payments:'.$request->user()?->getAuthIdentifier()));
+
+        RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)
             ->by($request->user()?->getAuthIdentifier() ?: $request->ip()));

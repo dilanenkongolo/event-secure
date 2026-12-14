@@ -1,12 +1,17 @@
 <?php
 
 use App\Enums\Role;
+use App\Http\Controllers\Api\V1\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\MfaController;
+use App\Http\Controllers\Api\V1\Dev\FakeGatewayController;
+use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\Organizer\EventController as OrganizerEventController;
 use App\Http\Controllers\Api\V1\Organizer\TicketTypeController;
+use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\Public\EventController as PublicEventController;
 use App\Http\Controllers\Api\V1\Public\ReferenceController;
+use App\Http\Controllers\Api\V1\Webhooks\PaymentWebhookController;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -43,7 +48,28 @@ Route::middleware('throttle:api')->group(function () {
     Route::get('events/{event}/ticket-types', [PublicEventController::class, 'ticketTypes']);
     Route::get('venues', [ReferenceController::class, 'venues']);
     Route::get('event-categories', [ReferenceController::class, 'categories']);
+    Route::get('payment-methods', [PaymentController::class, 'methods']);
 });
+
+// ---------- Commandes et paiements (M5, M6) ----------
+// Chaque commande et chaque paiement n'est visible que de son acheteur (policies, 404 sinon).
+Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function () {
+    Route::get('orders', [OrderController::class, 'index']);
+    Route::post('orders', [OrderController::class, 'store'])->middleware('throttle:orders');
+    Route::get('orders/{order}', [OrderController::class, 'show']);
+    Route::post('orders/{order}/cancel', [OrderController::class, 'cancel']);
+    Route::post('orders/{order}/payments', [PaymentController::class, 'store'])->middleware('throttle:payments');
+    Route::get('payments/{payment}', [PaymentController::class, 'show']);
+
+    // Simulateur de la passerelle factice : répond 404 en production
+    Route::get('dev/fake-gateway/{transaction}', [FakeGatewayController::class, 'show']);
+    Route::post('dev/fake-gateway/{transaction}', [FakeGatewayController::class, 'complete']);
+});
+
+// Notifications serveur à serveur des agrégateurs (sans session ni CSRF)
+Route::match(['get', 'post'], 'webhooks/{gateway}', PaymentWebhookController::class)
+    ->whereIn('gateway', ['cinetpay', 'fake'])
+    ->middleware('throttle:webhooks');
 
 // ---------- Espace organisateur (M3, M4) ----------
 // MFA obligatoire (middleware « mfa ») pour tous les espaces à privilèges.
@@ -58,4 +84,11 @@ Route::prefix('organizer')
             ->except('show')
             ->parameters(['ticket-types' => 'ticketType'])
             ->scoped();
+    });
+
+// ---------- Administration ----------
+Route::prefix('admin')
+    ->middleware(['auth:sanctum', 'active', 'role:'.Role::Admin->value, 'mfa', 'throttle:api'])
+    ->group(function () {
+        Route::post('payments/{payment}/refund', [AdminPaymentController::class, 'refund']);
     });

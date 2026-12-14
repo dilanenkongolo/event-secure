@@ -11,6 +11,7 @@ class DatabaseSeeder extends Seeder
         $this->call([
             RoleSeeder::class,
             ReferenceSeeder::class,
+            PaymentMethodSeeder::class,
         ]);
 
         if (! app()->isProduction()) {
