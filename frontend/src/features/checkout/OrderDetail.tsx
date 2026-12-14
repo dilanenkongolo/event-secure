@@ -158,7 +158,13 @@ export function OrderDetail({ uuid }: { uuid: string }) {
         </Alert>
       ) : null}
       {order.status === "PAID" ? (
-        <Alert tone="success">Paiement confirmé. Vos billets seront émis et disponibles dans votre espace.</Alert>
+        <Alert tone="success">
+          Paiement confirmé. Vos billets nominatifs sont envoyés par e-mail et disponibles dans{" "}
+          <Link href="/billets" className="font-medium underline">
+            Mes billets
+          </Link>
+          .
+        </Alert>
       ) : null}
       {latest?.status === "FAILED" && order.payable ? (
         <Alert tone="error">Le dernier paiement a échoué. Vous pouvez réessayer, avec le même moyen ou un autre.</Alert>

@@ -146,3 +146,25 @@ export type Order = {
   items?: { ticket_type: { uuid: string; name: string }; attendee_name: string; unit_price: number }[];
   payments?: Payment[];
 };
+
+// ---------- Billets (M7) ----------
+
+export type TicketStatus = "VALID" | "USED" | "CANCELLED";
+
+export type Ticket = {
+  uuid: string;
+  reference: string;
+  attendee_name: string;
+  status: TicketStatus;
+  category?: string;
+  order_reference?: string;
+  event?: {
+    uuid: string;
+    title: string;
+    starts_at: string;
+    doors_open_at: string | null;
+    venue: { name: string; city: string } | null;
+  };
+  issued_at: string;
+  used_at: string | null;
+};

@@ -22,6 +22,11 @@ function NavLinks({ organizer, signedIn, pathname }: { organizer: boolean; signe
           Mes commandes
         </Link>
       ) : null}
+      {signedIn ? (
+        <Link href="/billets" className={navLink(pathname.startsWith("/billets"))}>
+          Mes billets
+        </Link>
+      ) : null}
       {organizer ? (
         <Link href="/organizer" className={navLink(pathname === "/organizer")}>
           Mes événements
