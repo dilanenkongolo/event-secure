@@ -5,8 +5,10 @@ use App\Http\Controllers\Api\V1\Admin\PaymentController as AdminPaymentControlle
 use App\Http\Controllers\Api\V1\Admin\TicketController as AdminTicketController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\MfaController;
+use App\Http\Controllers\Api\V1\Controller\AccessController;
 use App\Http\Controllers\Api\V1\Dev\FakeGatewayController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\Organizer\ControllerAssignmentController;
 use App\Http\Controllers\Api\V1\Organizer\EventController as OrganizerEventController;
 use App\Http\Controllers\Api\V1\Organizer\TicketTypeController;
 use App\Http\Controllers\Api\V1\PaymentController;
@@ -93,10 +95,25 @@ Route::prefix('organizer')
         Route::post('events/{event}/publish', [OrganizerEventController::class, 'publish']);
         Route::post('events/{event}/cancel', [OrganizerEventController::class, 'cancel']);
 
+        // Agents de contrôle affectés à l'événement, et suivi des entrées (M8)
+        Route::get('events/{event}/controllers', [ControllerAssignmentController::class, 'index']);
+        Route::post('events/{event}/controllers', [ControllerAssignmentController::class, 'store']);
+        Route::delete('events/{event}/controllers/{agent}', [ControllerAssignmentController::class, 'destroy']);
+
         Route::apiResource('events.ticket-types', TicketTypeController::class)
             ->except('show')
             ->parameters(['ticket-types' => 'ticketType'])
             ->scoped();
+    });
+
+// ---------- Contrôle d'accès (M8) ----------
+// Agents de contrôle uniquement, MFA obligatoire ; le scan est limité par agent.
+Route::prefix('controller')
+    ->middleware(['auth:sanctum', 'active', 'role:'.Role::Controller->value, 'mfa', 'throttle:api'])
+    ->group(function () {
+        Route::get('events', [AccessController::class, 'events']);
+        Route::post('events/{event}/scan', [AccessController::class, 'scan'])->middleware('throttle:scan');
+        Route::get('scans', [AccessController::class, 'history']);
     });
 
 // ---------- Administration ----------

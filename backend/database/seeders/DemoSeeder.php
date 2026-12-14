@@ -6,6 +6,7 @@ use App\Enums\Currency;
 use App\Enums\EventStatus;
 use App\Enums\OrganizerStatus;
 use App\Enums\Role;
+use App\Models\ControllerAssignment;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\OrganizerProfile;
@@ -35,7 +36,7 @@ class DemoSeeder extends Seeder
         $admin = $this->user('Administrateur EVENT SECURE', 'admin@event-secure.test', '+243810000001', $password, Role::Admin);
         $organizer = $this->user('Organisateur Démo', 'organisateur@event-secure.test', '+243820000002', $password, Role::Organizer);
         $pendingOrganizer = $this->user('Organisateur en attente', 'organisateur.attente@event-secure.test', '+243820000003', $password, Role::Client);
-        $this->user('Agent de contrôle', 'agent@event-secure.test', '+243830000004', $password, Role::Controller);
+        $agent = $this->user('Agent de contrôle', 'agent@event-secure.test', '+243830000004', $password, Role::Controller);
         $this->user('Client Démo', 'client@event-secure.test', '+243840000005', $password, Role::Client);
 
         $profile = OrganizerProfile::query()->firstOrNew(['user_id' => $organizer->id]);
@@ -55,6 +56,7 @@ class DemoSeeder extends Seeder
         ])->save();
 
         $this->events($profile);
+        $this->assignController($profile, $agent, $organizer);
     }
 
     private function user(string $name, string $email, string $phone, string $passwordHash, Role $role): User
@@ -100,6 +102,16 @@ class DemoSeeder extends Seeder
                 ],
             ],
             [
+                // Portes déjà ouvertes au moment du seed : permet d'essayer le scan tout de suite
+                'title' => 'Concert test du contrôle d\'accès',
+                'description' => 'Événement de démonstration ouvert au contrôle pour tester le scan des billets.',
+                'venue' => 'Salle de conférences de Gombe', 'category' => 'concert',
+                'starts_at' => now()->addHours(2)->startOfHour()->toImmutable(), 'hours' => 6, 'status' => EventStatus::Published,
+                'types' => [
+                    ['Standard', 5_000_00, Currency::CDF, 200, 10],
+                ],
+            ],
+            [
                 'title' => 'Soirée humour au Palais du Peuple',
                 'description' => 'Plateau d\'humoristes kinois.',
                 'venue' => 'Palais du Peuple', 'category' => 'humour',
@@ -133,5 +145,18 @@ class DemoSeeder extends Seeder
                 ]);
             }
         }
+    }
+
+    /** L'agent de démonstration contrôle tous les événements publiés de l'organisateur. */
+    private function assignController(OrganizerProfile $organizer, User $agent, User $assignedBy): void
+    {
+        Event::query()
+            ->where('organizer_id', $organizer->id)
+            ->where('status', EventStatus::Published)
+            ->get()
+            ->each(fn (Event $event) => ControllerAssignment::query()
+                ->firstOrNew(['event_id' => $event->id, 'user_id' => $agent->id])
+                ->forceFill(['gate' => 'Porte A', 'assigned_by' => $assignedBy->id])
+                ->save());
     }
 }

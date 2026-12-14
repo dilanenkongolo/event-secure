@@ -54,6 +54,9 @@ class AppServiceProvider extends ServiceProvider
         RateLimiter::for('orders', fn (Request $request) => Limit::perMinute(10)->by('orders:'.$request->user()?->getAuthIdentifier()));
         RateLimiter::for('payments', fn (Request $request) => Limit::perMinute(10)->by('payments:'.$request->user()?->getAuthIdentifier()));
 
+        // Scan : une porte traite au plus quelques billets par seconde ; au-delà, c'est un script
+        RateLimiter::for('scan', fn (Request $request) => Limit::perMinute(120)->by('scan:'.$request->user()?->getAuthIdentifier()));
+
         RateLimiter::for('webhooks', fn (Request $request) => Limit::perMinute(120)->by($request->ip()));
 
         RateLimiter::for('api', fn (Request $request) => Limit::perMinute(120)
