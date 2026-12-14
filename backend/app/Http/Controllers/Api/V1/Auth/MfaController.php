@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1\Auth;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Notifications\SecurityAlert;
 use App\Services\Auth\LoginSession;
 use App\Services\Auth\MfaChallenge;
 use App\Services\Auth\MfaService;
@@ -122,6 +123,7 @@ class MfaController extends Controller
 
         $request->session()->put(MfaChallenge::VERIFIED_AT, now()->getTimestamp());
         Log::notice('auth.mfa.enabled', ['user' => $user->uuid]);
+        $user->notify(new SecurityAlert(SecurityAlert::MFA_ENABLED, occurredAt: now()->toIso8601String()));
 
         return response()->json(['data' => ['recovery_codes' => $codes]]);
     }
@@ -134,8 +136,10 @@ class MfaController extends Controller
         $this->requireCurrentCode($request, $user);
 
         Log::notice('auth.mfa.recovery_codes_regenerated', ['user' => $user->uuid]);
+        $codes = $this->mfa->regenerateRecoveryCodes($user);
+        $user->notify(new SecurityAlert(SecurityAlert::RECOVERY_CODES_REGENERATED, occurredAt: now()->toIso8601String()));
 
-        return response()->json(['data' => ['recovery_codes' => $this->mfa->regenerateRecoveryCodes($user)]]);
+        return response()->json(['data' => ['recovery_codes' => $codes]]);
     }
 
     /** Désactivation : impossible pour les rôles où la MFA est obligatoire. */
@@ -153,6 +157,7 @@ class MfaController extends Controller
 
         $this->mfa->disable($user);
         Log::notice('auth.mfa.disabled', ['user' => $user->uuid]);
+        $user->notify(new SecurityAlert(SecurityAlert::MFA_DISABLED, occurredAt: now()->toIso8601String()));
 
         return response()->noContent();
     }

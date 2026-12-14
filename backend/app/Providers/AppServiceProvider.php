@@ -3,6 +3,8 @@
 namespace App\Providers;
 
 use App\Services\Payment\GatewayRegistry;
+use App\Services\Sms\LogSmsSender;
+use App\Services\Sms\SmsSender;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Http\Request;
@@ -15,6 +17,9 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->singleton(GatewayRegistry::class);
+
+        // Fournisseur SMS : journal en développement (un agrégateur réel implémentera SmsSender)
+        $this->app->bind(SmsSender::class, LogSmsSender::class);
     }
 
     public function boot(): void

@@ -13,6 +13,8 @@ use Illuminate\Support\Facades\Auth;
  */
 class LoginSession
 {
+    public function __construct(private readonly DeviceRecognizer $devices) {}
+
     public function open(Request $request, User $user, bool $remember, bool $mfaVerified = false): void
     {
         Auth::guard('web')->login($user, $remember);
@@ -25,5 +27,8 @@ class LoginSession
         }
 
         $user->forceFill(['last_login_at' => now()])->save();
+
+        // Appareil inconnu : alerte de sécurité (sauf premier appareil du compte)
+        $this->devices->remember($user, $request);
     }
 }

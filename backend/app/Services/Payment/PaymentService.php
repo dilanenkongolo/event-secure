@@ -8,6 +8,8 @@ use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
 use App\Models\PaymentMethod;
+use App\Models\User;
+use App\Notifications\PaymentRefunded;
 use App\Services\Order\OrderService;
 use App\Services\Payment\Data\GatewayStatus;
 use App\Services\Payment\Exceptions\GatewayException;
@@ -200,7 +202,7 @@ class PaymentService
     /** Remboursement d'un paiement encaissé, réservé aux administrateurs. */
     public function refund(Payment $payment): Payment
     {
-        return DB::transaction(function () use ($payment) {
+        $refunded = DB::transaction(function () use ($payment) {
             $order = $this->orders->lockById($payment->order_id);
             $payment = Payment::query()->whereKey($payment->id)->lockForUpdate()->firstOrFail();
 
@@ -222,6 +224,12 @@ class PaymentService
 
             return $payment;
         });
+
+        // Après validation de la transaction : le client est prévenu du remboursement
+        $order = Order::query()->findOrFail($refunded->order_id);
+        User::query()->findOrFail($order->user_id)->notify(new PaymentRefunded($order, $refunded));
+
+        return $refunded;
     }
 
     /**

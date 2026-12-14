@@ -4,10 +4,13 @@ namespace App\Http\Controllers\Api\V1\Auth;
 
 use App\Enums\Role;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\ChangePasswordRequest;
 use App\Http\Requests\Auth\LoginRequest;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\UserResource;
 use App\Models\User;
+use App\Notifications\SecurityAlert;
+use App\Services\Auth\DeviceRecognizer;
 use App\Services\Auth\LoginSession;
 use App\Services\Auth\LoginThrottle;
 use App\Services\Auth\MfaChallenge;
@@ -93,6 +96,26 @@ class AuthController extends Controller
     public function me(Request $request): UserResource
     {
         return UserResource::make($request->user()->load('organizerProfile'));
+    }
+
+    /**
+     * Changement de mot de passe. Les autres sessions sont fermées par le middleware
+     * AuthenticateSession de Sanctum (l'empreinte du mot de passe ne correspond plus).
+     */
+    public function changePassword(ChangePasswordRequest $request, DeviceRecognizer $devices): Response
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $user->forceFill(['password' => $request->validated('password'), 'remember_token' => null])->save();
+
+        $request->session()->regenerate();
+        Log::notice('auth.password.changed', ['user' => $user->uuid]);
+
+        $user->notify(new SecurityAlert(SecurityAlert::PASSWORD_CHANGED, [
+            'device' => $devices->device($request->userAgent()),
+        ], now()->toIso8601String()));
+
+        return response()->noContent();
     }
 
     public function logout(Request $request): Response

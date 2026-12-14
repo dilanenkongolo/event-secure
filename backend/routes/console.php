@@ -1,8 +1,12 @@
 <?php
 
+use App\Enums\EventStatus;
 use App\Enums\OrderStatus;
+use App\Enums\TicketStatus;
+use App\Models\Event;
 use App\Models\Order;
 use App\Models\User;
+use App\Notifications\EventReminder;
 use App\Notifications\TicketsIssued;
 use App\Services\Order\OrderService;
 use App\Services\Payment\PaymentService;
@@ -10,6 +14,8 @@ use App\Services\Ticket\SigningKeyStore;
 use App\Services\Ticket\TicketIssuer;
 use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
+use Illuminate\Support\Facades\Cache;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
 
 Artisan::command('inspire', function () {
@@ -65,3 +71,36 @@ Artisan::command('tickets:issue-missing', function (TicketIssuer $issuer) {
 })->purpose('Émet les billets des commandes payées restées sans billets (filet de sécurité)');
 
 Schedule::command('tickets:issue-missing')->everyFiveMinutes()->withoutOverlapping();
+
+// ---------- Notifications (M9) ----------
+
+Artisan::command('notifications:event-reminders', function () {
+    $sent = 0;
+
+    Event::query()
+        ->where('status', EventStatus::Published)
+        ->whereBetween('starts_at', [now()->addHours(20), now()->addHours(26)])
+        ->with('venue')
+        ->each(function (Event $event) use (&$sent) {
+            // Détenteurs de billets valides, avec leur nombre de billets
+            $holders = DB::table('tickets')
+                ->join('orders', 'orders.id', '=', 'tickets.order_id')
+                ->where('tickets.event_id', $event->id)
+                ->where('tickets.status', TicketStatus::Valid->value)
+                ->groupBy('orders.user_id')
+                ->selectRaw('orders.user_id as user_id, count(*) as tickets')
+                ->pluck('tickets', 'user_id');
+
+            foreach ($holders as $userId => $count) {
+                // Un seul rappel par compte et par événement, même si la commande tourne plusieurs fois
+                if (Cache::add("event-reminder:{$event->id}:{$userId}", true, now()->addDays(3))) {
+                    User::query()->find($userId)?->notify(new EventReminder($event, (int) $count));
+                    $sent++;
+                }
+            }
+        });
+
+    $this->info("{$sent} rappel(s) envoyé(s).");
+})->purpose('Rappel J-1 aux détenteurs de billets');
+
+Schedule::command('notifications:event-reminders')->hourly()->withoutOverlapping();

@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\MfaController;
 use App\Http\Controllers\Api\V1\Controller\AccessController;
 use App\Http\Controllers\Api\V1\Dev\FakeGatewayController;
+use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\Organizer\ControllerAssignmentController;
 use App\Http\Controllers\Api\V1\Organizer\EventController as OrganizerEventController;
@@ -34,6 +35,7 @@ Route::prefix('auth')->group(function () {
     Route::middleware(['auth:sanctum', 'active'])->group(function () {
         Route::get('me', [AuthController::class, 'me']);
         Route::post('logout', [AuthController::class, 'logout']);
+        Route::put('password', [AuthController::class, 'changePassword'])->middleware('throttle:login');
 
         Route::prefix('mfa')->middleware('throttle:mfa')->group(function () {
             Route::get('/', [MfaController::class, 'status']);
@@ -70,6 +72,12 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::get('tickets/{ticket}', [TicketController::class, 'show']);
     Route::get('tickets/{ticket}/qr', [TicketController::class, 'qr']);
     Route::get('tickets/{ticket}/download', [TicketController::class, 'download']);
+
+    // Notifications in-app (M9)
+    Route::get('notifications', [NotificationController::class, 'index']);
+    Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount']);
+    Route::post('notifications/read-all', [NotificationController::class, 'readAll']);
+    Route::post('notifications/{id}/read', [NotificationController::class, 'read']);
 
     // Simulateur de la passerelle factice : répond 404 en production
     Route::get('dev/fake-gateway/{transaction}', [FakeGatewayController::class, 'show']);

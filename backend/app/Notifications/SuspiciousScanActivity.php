@@ -4,6 +4,7 @@ namespace App\Notifications;
 
 use App\Models\Event;
 use App\Models\User;
+use App\Notifications\Concerns\ReliableDelivery;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
@@ -14,7 +15,7 @@ use Illuminate\Notifications\Notification;
  */
 class SuspiciousScanActivity extends Notification implements ShouldQueue
 {
-    use Queueable;
+    use Queueable, ReliableDelivery;
 
     public function __construct(
         public readonly Event $event,
@@ -25,7 +26,7 @@ class SuspiciousScanActivity extends Notification implements ShouldQueue
     /** @return list<string> */
     public function via(object $notifiable): array
     {
-        return ['mail'];
+        return ['mail', 'database'];
     }
 
     public function toMail(object $notifiable): MailMessage
@@ -35,6 +36,18 @@ class SuspiciousScanActivity extends Notification implements ShouldQueue
             ->greeting('Bonjour,')
             ->line("{$this->count} billets non reconnus ont été présentés en quelques minutes à l’agent {$this->agent->name}.")
             ->line('Il peut s’agir de faux billets en circulation. Renforcez la vérification des pièces d’identité à cette porte.')
-            ->line('Le détail des tentatives est disponible dans le journal des scans.');
+            ->action('Suivre le contrôle', $this->frontendUrl("/organizer/evenements/{$this->event->uuid}/controle"));
+    }
+
+    /** @return array<string, mixed> */
+    public function toArray(object $notifiable): array
+    {
+        return $this->inApp(
+            'suspicious_scans',
+            'Alerte contrôle : billets non reconnus',
+            "{$this->count} QR non reconnus présentés à {$this->agent->name} pour « {$this->event->title} ».",
+            "/organizer/evenements/{$this->event->uuid}/controle",
+            'danger',
+        );
     }
 }

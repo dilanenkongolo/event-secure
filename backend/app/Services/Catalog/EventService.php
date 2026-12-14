@@ -3,6 +3,7 @@
 namespace App\Services\Catalog;
 
 use App\Enums\EventStatus;
+use App\Jobs\NotifyEventCancellation;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\OrganizerProfile;
@@ -69,7 +70,7 @@ class EventService
      */
     public function cancel(Event $event): Event
     {
-        return DB::transaction(function () use ($event) {
+        $cancelled = DB::transaction(function () use ($event) {
             /** @var Event $locked */
             $locked = Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
 
@@ -83,6 +84,11 @@ class EventService
 
             return $locked;
         });
+
+        // Prévenir les acheteurs, en file d'attente (il peut y en avoir des milliers)
+        NotifyEventCancellation::dispatch($cancelled);
+
+        return $cancelled;
     }
 
     public function delete(Event $event): void
