@@ -110,14 +110,40 @@ export type PaymentMethod = {
   name: string;
   channel: "MOBILE_MONEY" | "CREDIT_CARD";
   currencies: Currency[];
+  /** Devise réellement débitée pour cette commande (CinetPay RDC : CDF). */
+  charge_currency: Currency;
+};
+
+/** Conversion appliquée au paiement d'une commande en USD (estimation avant lancement). */
+export type PaymentConversion = {
+  from: Currency;
+  to: Currency;
+  rate: string | null;
+  effective_at: string | null;
+  amount: number | null;
+};
+
+export type ExchangeRate = {
+  uuid: string;
+  base: Currency;
+  quote: Currency;
+  rate: string;
+  source: "manual" | "command" | "seed";
+  effective_at: string;
+  author: string | null;
 };
 
 export type Payment = {
   uuid: string;
   method: string;
   status: PaymentStatus;
+  /** Montant réellement débité (en CDF si la commande en USD a été convertie). */
   amount: number;
   currency: Currency;
+  order_amount: number;
+  order_currency: Currency;
+  /** Taux figé au lancement (CDF pour 1 USD), ou null sans conversion. */
+  exchange_rate: string | null;
   /** Présente tant que la tentative est ouverte. */
   payment_url: string | null;
   payer_phone: string | null;

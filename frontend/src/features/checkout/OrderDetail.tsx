@@ -9,7 +9,7 @@ import { orderStatusLabel, orderStatusTone, paymentStatusLabel, safePaymentUrl }
 import { useSignedIn } from "@/features/checkout/useSignedIn";
 import { ApiError, api } from "@/lib/api-client";
 import { formatDateTime, formatMoney } from "@/lib/format";
-import type { Order, Payment, PaymentMethod, Resource } from "@/types/api";
+import type { Order, Payment, PaymentConversion, PaymentMethod, Resource } from "@/types/api";
 
 /** Vérification après retour de la page de paiement : toutes les 4 s pendant 2 minutes. */
 const POLL_INTERVAL_MS = 4000;
@@ -22,6 +22,7 @@ export function OrderDetail({ uuid }: { uuid: string }) {
 
   const [order, setOrder] = useState<Order | null | undefined>();
   const [methods, setMethods] = useState<PaymentMethod[]>([]);
+  const [conversion, setConversion] = useState<PaymentConversion | null>(null);
   const [method, setMethod] = useState<string>("");
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,18 +43,25 @@ export function OrderDetail({ uuid }: { uuid: string }) {
   }, [user, load]);
 
   const currency = order?.currency;
+  const total = order?.total_amount;
   const payable = order?.payable ?? false;
 
   useEffect(() => {
-    if (!currency || !payable) return;
+    if (!currency || !total || !payable) return;
     let cancelled = false;
-    api<{ data: PaymentMethod[] }>(`/payment-methods?currency=${currency}`)
-      .then(({ data }) => !cancelled && setMethods(data))
+    api<{ data: PaymentMethod[]; meta: { conversion: PaymentConversion | null } }>(
+      `/payment-methods?currency=${currency}&amount=${total}`,
+    )
+      .then(({ data, meta }) => {
+        if (cancelled) return;
+        setMethods(data);
+        setConversion(meta.conversion);
+      })
       .catch(() => !cancelled && setMethods([]));
     return () => {
       cancelled = true;
     };
-  }, [currency, payable]);
+  }, [currency, total, payable]);
 
   useEffect(() => {
     if (!payable) return;
@@ -129,6 +137,11 @@ export function OrderDetail({ uuid }: { uuid: string }) {
   }
 
   const remaining = Math.max(0, new Date(order.expires_at).getTime() - now);
+  const charged = methods.find((m) => m.code === method)?.charge_currency;
+  const converted = conversion !== null && conversion.amount !== null && (charged ?? conversion.to) === conversion.to;
+  const payLabel = converted
+    ? `Payer ${formatMoney(conversion.amount!, conversion.to)}`
+    : `Payer ${formatMoney(order.total_amount, order.currency)}`;
   const minutes = Math.floor(remaining / 60000);
   const seconds = Math.floor((remaining % 60000) / 1000);
 
@@ -208,6 +221,21 @@ export function OrderDetail({ uuid }: { uuid: string }) {
               Places réservées encore {minutes} min {String(seconds).padStart(2, "0")} s
             </p>
           </div>
+          {converted ? (
+            <Alert>
+              L’opérateur encaisse en francs congolais : vous serez débité d’environ{" "}
+              <strong>{formatMoney(conversion.amount!, conversion.to)}</strong> pour{" "}
+              {formatMoney(order.total_amount, order.currency)} (1 {conversion.from} = {conversion.rate} {conversion.to}
+              {conversion.effective_at ? `, taux du ${formatDateTime(conversion.effective_at)}` : ""}). Le montant exact est
+              figé au lancement du paiement et affiché sur la page de l’opérateur.
+            </Alert>
+          ) : null}
+          {methods.length === 0 && conversion === null && order.currency === "USD" ? (
+            <Alert tone="error">
+              Le paiement des commandes en dollars est momentanément indisponible (taux de change en cours de mise à
+              jour). Réessayez plus tard.
+            </Alert>
+          ) : null}
           <fieldset className="grid gap-2 sm:grid-cols-2" disabled={busy}>
             <legend className="sr-only">Moyen de paiement</legend>
             {methods.map((m) => (
@@ -234,7 +262,7 @@ export function OrderDetail({ uuid }: { uuid: string }) {
           </fieldset>
           <div className="flex flex-wrap gap-3">
             <button type="button" className={buttonPrimary} onClick={pay} disabled={!method || busy || remaining === 0}>
-              {busy ? "Redirection…" : `Payer ${formatMoney(order.total_amount, order.currency)}`}
+              {busy ? "Redirection…" : payLabel}
             </button>
             <button type="button" className={buttonSecondary} onClick={cancel} disabled={busy}>
               Annuler la commande
@@ -255,7 +283,9 @@ export function OrderDetail({ uuid }: { uuid: string }) {
           <ul className="text-sm text-muted">
             {order.payments.map((p) => (
               <li key={p.uuid}>
-                {formatDateTime(p.created_at)} · {p.method.replace("_", " ")} · {paymentStatusLabel[p.status]}
+                {formatDateTime(p.created_at)} · {p.method.replace("_", " ")} · {formatMoney(p.amount, p.currency)}
+                {p.exchange_rate ? ` (1 ${p.order_currency} = ${p.exchange_rate} ${p.currency})` : ""} ·{" "}
+                {paymentStatusLabel[p.status]}
                 {p.payer_phone ? ` · ${p.payer_phone}` : ""}
               </li>
             ))}
