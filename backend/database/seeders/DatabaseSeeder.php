@@ -12,6 +12,7 @@ class DatabaseSeeder extends Seeder
             RoleSeeder::class,
             ReferenceSeeder::class,
             PaymentMethodSeeder::class,
+            ExchangeRateSeeder::class,
         ]);
 
         if (! app()->isProduction()) {

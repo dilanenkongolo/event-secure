@@ -14,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * Tentative de paiement d'une commande. Aucune donnée de carte n'est stockée :
  * le client saisit ses informations sur la page de l'agrégateur.
  */
-#[Hidden(['id', 'order_id', 'idempotency_key', 'transaction_id'])]
+#[Hidden(['id', 'order_id', 'idempotency_key', 'transaction_id', 'exchange_rate_id'])]
 class Payment extends Model
 {
     use HasUuids;
@@ -43,6 +43,9 @@ class Payment extends Model
             'status' => PaymentStatus::class,
             'currency' => Currency::class,
             'amount' => 'integer',
+            'order_currency' => Currency::class,
+            'order_amount' => 'integer',
+            'exchange_rate_scaled' => 'integer',
             'paid_at' => 'immutable_datetime',
             'last_checked_at' => 'immutable_datetime',
         ];
@@ -52,6 +55,12 @@ class Payment extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    /** @return BelongsTo<ExchangeRate, $this> */
+    public function exchangeRate(): BelongsTo
+    {
+        return $this->belongsTo(ExchangeRate::class);
     }
 
     /** @return HasMany<PaymentEvent, $this> */

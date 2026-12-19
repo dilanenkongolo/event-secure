@@ -35,6 +35,18 @@ return [
     // Page du frontend où l'agrégateur renvoie le client ; {order} est remplacé par l'uuid
     'return_url' => env('PAYMENT_RETURN_URL', rtrim((string) env('FRONTEND_URL', 'http://localhost'), '/').'/commandes/{order}?retour=1'),
 
+    // Conversion d'une commande en USD vers la devise débitée (CDF)
+    'conversion' => [
+        // Au-delà, le taux est jugé périmé : les paiements à convertir sont refusés jusqu'à sa mise à jour
+        'max_rate_age_hours' => (int) env('EXCHANGE_RATE_MAX_AGE_HOURS', 48),
+        // Arrondi au-dessus du montant converti, en unités mineures (CinetPay : multiple de 5 hors USD, à confirmer)
+        'rounding' => ['CDF' => 500, 'USD' => 1],
+        // Garde-fous sur la saisie d'un taux (CDF pour 1 USD)
+        'bounds' => ['USD/CDF' => [500, 50_000]],
+        // Écart au taux précédent au-delà duquel l'administrateur doit confirmer (erreur de frappe)
+        'confirm_change_percent' => 10,
+    ],
+
     'gateways' => [
         'cinetpay' => [
             'base_url' => env('CINETPAY_BASE_URL', 'https://api-checkout.cinetpay.com'),
@@ -42,11 +54,15 @@ return [
             'site_id' => env('CINETPAY_SITE_ID'),
             'secret_key' => env('CINETPAY_SECRET_KEY'),
             'timeout' => 15,
+            // Devises que l'agrégateur sait débiter : CinetPay RDC n'encaisse qu'en francs congolais
+            'charge_currencies' => explode(',', (string) env('CINETPAY_CURRENCIES', 'CDF')),
         ],
 
         'fake' => [
             // Page du frontend simulant la page de paiement de l'agrégateur
             'checkout_url' => rtrim((string) env('FRONTEND_URL', 'http://localhost'), '/').'/paiement/simulateur',
+            // Se comporte comme CinetPay RDC par défaut, pour exercer la conversion en développement
+            'charge_currencies' => explode(',', (string) env('FAKE_GATEWAY_CURRENCIES', 'CDF')),
         ],
     ],
 ];

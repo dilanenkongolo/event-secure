@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\Currency;
 use App\Enums\EventStatus;
 use App\Enums\OrderStatus;
 use App\Enums\TicketStatus;
@@ -9,6 +10,7 @@ use App\Models\User;
 use App\Notifications\EventReminder;
 use App\Notifications\TicketsIssued;
 use App\Services\Order\OrderService;
+use App\Services\Payment\ExchangeRateService;
 use App\Services\Payment\PaymentService;
 use App\Services\Ticket\SigningKeyStore;
 use App\Services\Ticket\TicketIssuer;
@@ -17,6 +19,7 @@ use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schedule;
+use Illuminate\Validation\ValidationException;
 
 Artisan::command('inspire', function () {
     $this->comment(Inspiring::quote());
@@ -104,3 +107,19 @@ Artisan::command('notifications:event-reminders', function () {
 })->purpose('Rappel J-1 aux détenteurs de billets');
 
 Schedule::command('notifications:event-reminders')->hourly()->withoutOverlapping();
+
+// ---------- Taux de change (paiements convertis USD → CDF) ----------
+
+Artisan::command('rates:set {rate : CDF pour 1 USD, ex. 2850} {--force : accepter un écart important avec le taux précédent}', function (ExchangeRateService $rates) {
+    try {
+        $rate = $rates->record(Currency::USD, Currency::CDF, (string) $this->argument('rate'), 'command', confirmed: (bool) $this->option('force'));
+    } catch (ValidationException $e) {
+        $this->error(collect($e->errors())->flatten()->implode(' '));
+
+        return 1;
+    }
+
+    $this->info("Taux enregistré : 1 USD = {$rate->display()} CDF.");
+
+    return 0;
+})->purpose('Enregistre le taux USD → CDF appliqué aux paiements');

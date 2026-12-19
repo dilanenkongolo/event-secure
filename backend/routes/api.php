@@ -1,6 +1,7 @@
 <?php
 
 use App\Enums\Role;
+use App\Http\Controllers\Api\V1\Admin\ExchangeRateController;
 use App\Http\Controllers\Api\V1\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Api\V1\Admin\TicketController as AdminTicketController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
@@ -130,4 +131,8 @@ Route::prefix('admin')
     ->group(function () {
         Route::post('payments/{payment}/refund', [AdminPaymentController::class, 'refund']);
         Route::post('tickets/{ticket}/reissue', [AdminTicketController::class, 'reissue']);
+
+        // Taux de change USD → CDF des paiements convertis
+        Route::get('exchange-rates', [ExchangeRateController::class, 'index']);
+        Route::post('exchange-rates', [ExchangeRateController::class, 'store']);
     });

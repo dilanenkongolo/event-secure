@@ -37,6 +37,7 @@ class PaymentService
         private readonly GatewayRegistry $gateways,
         private readonly OrderService $orders,
         private readonly TicketIssuer $tickets,
+        private readonly CurrencyConverter $converter,
     ) {}
 
     /**
@@ -50,22 +51,27 @@ class PaymentService
             return [$existing, false];
         }
 
+        $gateway = $this->gateways->default();
+
+        // Devise débitée : celle de la commande si l'agrégateur l'encaisse, sinon conversion (USD → CDF)
         $method = PaymentMethod::query()->where('code', $methodCode)->first();
-        if ($method === null || ! $method->supports($order->currency)) {
+        $chargeCurrency = $method === null ? null : $this->converter->chargeCurrency($method, $order->currency, $gateway->name());
+        if ($chargeCurrency === null) {
             throw ValidationException::withMessages([
                 'method' => 'Ce moyen de paiement n’est pas disponible pour une commande en '.$order->currency->value.'.',
             ]);
         }
 
-        $gateway = $this->gateways->default();
-
         try {
-            $payment = DB::transaction(function () use ($order, $method, $idempotencyKey, $gateway) {
+            $payment = DB::transaction(function () use ($order, $method, $idempotencyKey, $gateway, $chargeCurrency) {
                 $order = $this->orders->lock($order);
 
                 if (! $order->isPayable()) {
                     throw new ConflictHttpException('Cette commande n’est plus payable : elle a expiré, été annulée ou déjà été payée.');
                 }
+
+                // Montant figé à l'initialisation : c'est lui que l'agrégateur doit confirmer
+                $charge = $this->converter->quote($order->total_amount, $order->currency, $chargeCurrency);
 
                 $payment = new Payment;
                 $payment->forceFill([
@@ -75,10 +81,23 @@ class PaymentService
                     // Identifiant unique côté agrégateur : alphanumérique, non devinable
                     'transaction_id' => 'EVS'.Str::upper((string) Str::ulid()),
                     'idempotency_key' => $idempotencyKey,
-                    'amount' => $order->total_amount,
-                    'currency' => $order->currency,
+                    'amount' => $charge->amount,
+                    'currency' => $charge->currency,
+                    'order_amount' => $order->total_amount,
+                    'order_currency' => $order->currency,
+                    'exchange_rate_id' => $charge->rate?->id,
+                    'exchange_rate_scaled' => $charge->rate?->rate_scaled,
                     'status' => PaymentStatus::Initiated,
                 ])->save();
+
+                if ($charge->rate !== null) {
+                    Log::info('payment.converted', [
+                        'payment' => $payment->uuid,
+                        'order' => "{$order->total_amount} {$order->currency->value}",
+                        'charged' => "{$charge->amount} {$charge->currency->value}",
+                        'rate' => $charge->rate->display(),
+                    ]);
+                }
 
                 return $payment;
             });

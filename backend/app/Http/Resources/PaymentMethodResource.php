@@ -21,6 +21,8 @@ class PaymentMethodResource extends JsonResource
             'name' => $this->name,
             'channel' => $this->channel,
             'currencies' => $this->currencies,
+            // Devise réellement débitée pour la commande demandée (renseignée par le contrôleur)
+            'charge_currency' => $this->getAttribute('charge_currency'),
         ];
     }
 }

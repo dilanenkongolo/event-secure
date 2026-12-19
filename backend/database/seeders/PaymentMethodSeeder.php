@@ -7,19 +7,20 @@ use Illuminate\Database\Seeder;
 
 /**
  * Moyens de paiement proposés en RDC, encaissés via CinetPay.
- * Cartes : USD uniquement (à confirmer avec le contrat marchand).
+ * CinetPay RDC n'encaisse qu'en francs congolais : une commande en USD est convertie en CDF
+ * au moment du paiement (CurrencyConverter).
  */
 class PaymentMethodSeeder extends Seeder
 {
     public function run(): void
     {
         $methods = [
-            ['ORANGE_MONEY', 'Orange Money', PaymentMethod::CHANNEL_MOBILE_MONEY, ['CDF', 'USD']],
-            ['AIRTEL_MONEY', 'Airtel Money', PaymentMethod::CHANNEL_MOBILE_MONEY, ['CDF', 'USD']],
-            ['MPESA', 'M-Pesa (Vodacom)', PaymentMethod::CHANNEL_MOBILE_MONEY, ['CDF', 'USD']],
-            ['AFRICELL', 'Afrimoney (Africell)', PaymentMethod::CHANNEL_MOBILE_MONEY, ['CDF', 'USD']],
-            ['VISA', 'Visa', PaymentMethod::CHANNEL_CARD, ['USD']],
-            ['MASTERCARD', 'Mastercard', PaymentMethod::CHANNEL_CARD, ['USD']],
+            ['ORANGE_MONEY', 'Orange Money', PaymentMethod::CHANNEL_MOBILE_MONEY, ['CDF']],
+            ['AIRTEL_MONEY', 'Airtel Money', PaymentMethod::CHANNEL_MOBILE_MONEY, ['CDF']],
+            ['MPESA', 'M-Pesa (Vodacom)', PaymentMethod::CHANNEL_MOBILE_MONEY, ['CDF']],
+            ['AFRICELL', 'Afrimoney (Africell)', PaymentMethod::CHANNEL_MOBILE_MONEY, ['CDF']],
+            ['VISA', 'Visa', PaymentMethod::CHANNEL_CARD, ['CDF']],
+            ['MASTERCARD', 'Mastercard', PaymentMethod::CHANNEL_CARD, ['CDF']],
         ];
 
         foreach ($methods as $i => [$code, $name, $channel, $currencies]) {

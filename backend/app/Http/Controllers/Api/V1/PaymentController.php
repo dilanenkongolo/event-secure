@@ -10,6 +10,8 @@ use App\Http\Resources\PaymentResource;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
+use App\Services\Payment\CurrencyConverter;
+use App\Services\Payment\GatewayRegistry;
 use App\Services\Payment\PaymentService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -25,15 +27,42 @@ class PaymentController extends Controller
 
     public function __construct(private readonly PaymentService $payments) {}
 
-    public function methods(Request $request): AnonymousResourceCollection
+    /**
+     * Moyens de paiement utilisables pour une commande dans cette devise. Si le montant est
+     * fourni et qu'il sera converti, l'estimation du montant débité est donnée dans meta.
+     */
+    public function methods(Request $request, GatewayRegistry $gateways, CurrencyConverter $converter): AnonymousResourceCollection
     {
         $data = $request->validate([
             'currency' => ['required', Rule::enum(Currency::class)],
+            'amount' => ['sometimes', 'integer', 'min:1', 'max:100000000000'],
         ]);
 
-        return PaymentMethodResource::collection(
-            PaymentMethod::query()->usableFor(Currency::from($data['currency']))->get()
-        );
+        $currency = Currency::from($data['currency']);
+        $gateway = $gateways->default()->name();
+
+        $methods = PaymentMethod::query()->where('is_active', true)->orderBy('sort_order')->get()
+            ->each(fn (PaymentMethod $m) => $m->setAttribute('charge_currency', $converter->chargeCurrency($m, $currency, $gateway)?->value))
+            ->filter(fn (PaymentMethod $m) => $m->getAttribute('charge_currency') !== null)
+            ->values();
+
+        $converted = $methods->first(fn (PaymentMethod $m) => $m->getAttribute('charge_currency') !== $currency->value);
+        $meta = ['conversion' => null];
+
+        if ($converted !== null) {
+            $to = Currency::from($converted->getAttribute('charge_currency'));
+            $rate = $converter->current($currency, $to);
+            $meta['conversion'] = [
+                'from' => $currency->value,
+                'to' => $to->value,
+                'rate' => $rate?->display(),
+                'effective_at' => $rate?->effective_at->toIso8601String(),
+                // Estimation : le montant exact est figé au lancement du paiement
+                'amount' => isset($data['amount']) && $rate !== null ? $converter->convert((int) $data['amount'], $rate->rate_scaled, $to) : null,
+            ];
+        }
+
+        return PaymentMethodResource::collection($methods)->additional(['meta' => $meta]);
     }
 
     /**

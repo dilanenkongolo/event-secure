@@ -7,6 +7,7 @@ use App\Events\PaymentSucceeded;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentEvent;
+use App\Models\PaymentMethod;
 use App\Models\TicketType;
 use App\Models\User;
 use App\Services\Payment\GatewayRegistry;
@@ -65,11 +66,15 @@ class PaymentTest extends TestCase
 
     public function test_moyens_de_paiement_selon_la_devise(): void
     {
-        $cdf = $this->getJson('/api/v1/payment-methods?currency=CDF')->assertOk()->json('data.*.code');
-        $usd = $this->getJson('/api/v1/payment-methods?currency=USD')->assertOk()->json('data.*.code');
+        $cdf = $this->getJson('/api/v1/payment-methods?currency=CDF')->assertOk();
 
-        $this->assertSame(['ORANGE_MONEY', 'AIRTEL_MONEY', 'MPESA', 'AFRICELL'], $cdf);
-        $this->assertContains('VISA', $usd);
+        // CinetPay RDC n'encaisse qu'en CDF : tous les moyens débitent en CDF, sans conversion
+        $this->assertSame(['ORANGE_MONEY', 'AIRTEL_MONEY', 'MPESA', 'AFRICELL', 'VISA', 'MASTERCARD'], $cdf->json('data.*.code'));
+        $this->assertSame(['CDF'], array_values(array_unique($cdf->json('data.*.charge_currency'))));
+        $cdf->assertJsonPath('meta.conversion', null);
+
+        // Sans taux de change, une commande en USD ne peut pas être payée
+        $this->getJson('/api/v1/payment-methods?currency=USD')->assertOk()->assertJsonCount(0, 'data');
         $this->getJson('/api/v1/payment-methods?currency=EUR')->assertUnprocessable();
     }
 
@@ -103,9 +108,13 @@ class PaymentTest extends TestCase
 
     public function test_moyen_incompatible_avec_la_devise(): void
     {
+        // Moyen limité à l'USD alors que la passerelle n'encaisse qu'en CDF : rien ne peut être débité
+        config(['payments.gateways.fake.charge_currencies' => ['CDF']]);
+        PaymentMethod::query()->where('code', 'VISA')->update(['currencies' => json_encode(['USD'])]);
         $order = $this->orderFor($this->client, $this->type);
 
         $this->pay($order, 'VISA')->assertUnprocessable()->assertJsonValidationErrors('method');
+        $this->pay($order, 'MPESA')->assertCreated();
     }
 
     public function test_commande_expiree_non_payable(): void
