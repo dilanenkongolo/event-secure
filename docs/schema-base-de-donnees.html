@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EVENT SECURE – Schéma de la base de données</title>
+<meta name="claude:search" content="Schéma relationnel PostgreSQL d'une plateforme de billetterie électronique : diagramme des tables et de leurs liens, contraintes de sécurité qui empêchent survente, double paiement et double scan, puis le détail des colonnes table par table. Page de documentation technique bleu marine et vert, comparable à un modèle conceptuel de données ou un dictionnaire de données.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@500&family=IBM+Plex+Sans:wght@500;600;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b1220);--ink:light-dark(#0f172a,#e6edf6);--muted:light-dark(#475569,#9fb0c6);
+--line:light-dark(#e2e8f0,#1e3558);--soft:light-dark(#f5f7fa,#101b30);--card:light-dark(#ffffff,#0f1a2e);
+--navy:#0b1f3a;--green:light-dark(#0e7c55,#3ccb91);--lime:light-dark(#e7f5ee,#10301f);--red:light-dark(#b42318,#f97066)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"IBM Plex Sans",Inter,sans-serif;line-height:1.1;margin:0}
+code,.mono{font-family:"IBM Plex Mono",ui-monospace,monospace;font-size:.92em}
+code{overflow-wrap:anywhere}
+pre,.scroll{overflow-x:auto}.scroll a{flex:none}
+html{scroll-padding-top:72px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 20px}
+header{background:var(--navy);color:#fff;padding:36px 0 28px}
+header h1{font-size:clamp(30px,4.5vw,46px);font-weight:700}
+header p{color:#c4d1e3;max-width:68ch;margin:12px 0 0}
+.facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:20px;color:#c4d1e3;font-size:15px}
+.facts b{color:#fff;font-family:"IBM Plex Sans";font-size:22px;margin-right:6px}
+nav{background:var(--navy);border-top:1px solid #1e3558;position:static}
+@media(min-width:900px){nav{position:sticky;top:0;z-index:5}}
+nav .scroll{display:flex;gap:4px;padding:8px 20px;max-width:1240px;margin:0 auto}
+nav a{color:#e6edf6;text-decoration:none;padding:10px 12px;border-radius:6px;font-size:15px;white-space:nowrap}
+nav a:hover,nav a:focus-visible{background:#13294b;outline:2px solid #3ccb91;outline-offset:-2px}
+section{padding:44px 0;border-bottom:1px solid var(--line)}
+section h2{font-size:clamp(24px,3vw,32px);margin-bottom:10px}
+.lead{color:var(--muted);max-width:72ch;margin:0 0 22px}
+figure{margin:0;background:var(--soft);border:1px solid var(--line);border-radius:10px;padding:16px}
+figure svg{width:100%;height:auto;display:block;color:var(--ink)}
+figcaption{color:var(--muted);font-size:14px;margin-top:10px}
+.box rect{fill:var(--card);stroke:var(--line);stroke-width:1.5}
+.box.key rect{stroke:var(--green);stroke-width:2.5}
+.box .n{font:600 15px "IBM Plex Mono",monospace;fill:currentColor}
+.box .s{font:13px Inter,sans-serif;fill:var(--muted)}
+.edge{stroke:currentColor;stroke-width:1.4;fill:none;opacity:.75}
+.lbl{font:12.5px Inter,sans-serif;fill:var(--muted)}
+table{width:100%;border-collapse:collapse;font-size:15px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-family:"IBM Plex Sans";font-weight:600;color:var(--muted);font-size:14px}
+.guard td:first-child{font-weight:600;width:24%}
+.guard td:nth-child(2){width:34%}
+.ok{color:var(--green);font-weight:600}
+.dom{margin-top:34px}
+.dom h3{font-size:22px;margin-bottom:4px}
+.dom>p{color:var(--muted);margin:0 0 14px;max-width:72ch}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,370px),1fr));gap:16px}
+.card{border:1px solid var(--line);border-radius:10px;background:var(--card);padding:14px 16px}
+.card h4{margin:0 0 2px;font:600 16px "IBM Plex Mono",monospace;color:var(--green)}
+.card .why{color:var(--muted);font-size:14px;margin:0 0 8px}
+.card table{font-size:14px}
+.card td{padding:5px 6px}
+.card td:first-child{font-family:"IBM Plex Mono",monospace;font-size:13.5px;white-space:nowrap}
+.card td:nth-child(2){color:var(--muted);white-space:nowrap;font-size:13.5px}
+.card .chk{margin:8px 0 0;font-size:13.5px;color:var(--muted)}
+.card .chk code{color:var(--ink)}
+.todo{background:var(--lime);border-radius:10px;padding:18px 20px}
+.todo ul{margin:8px 0 0;padding-left:20px}
+footer{padding:28px 0 40px;color:var(--muted);font-size:14px}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start;width:auto!important}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted);font-weight:400}.stack td:empty{display:none}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <h1>Schéma de la base de données</h1>
+    <p>EVENT SECURE stocke tout dans PostgreSQL 16. Les règles qui protègent l'argent et les billets sont écrites dans la base elle-même (contraintes CHECK, index uniques partiels, clés étrangères), pas seulement dans le code Laravel : même un bug applicatif ne peut pas créer de survente, de double paiement ou de double entrée.</p>
+    <div class="facts"><span><b>31</b>tables</span><span><b>16</b>migrations</span><span><b>24</b>contraintes CHECK</span><span><b>4</b>index uniques partiels</span></div>
+  </div>
+</header>
+<nav aria-label="Sections"><div class="scroll">
+  <a href="#diagramme">Diagramme</a><a href="#garde-fous">Garde-fous</a><a href="#comptes">Comptes et sécurité</a><a href="#catalogue">Catalogue</a><a href="#commandes">Commandes et paiements</a><a href="#billets">Billets et contrôle</a><a href="#prevues">Tables prévues</a>
+</div></nav>
+
+<main>
+<section id="diagramme"><div class="wrap">
+  <h2>Du compte au scan : comment les tables s'enchaînent</h2>
+  <p class="lead">Un organisateur validé publie un événement avec ses tarifs. Un client passe une commande ; chaque ligne de commande, une fois payée, émet un billet signé par la clé Ed25519 active. Au portail, chaque scan est enregistré, et un seul peut être accepté par billet.</p>
+  <figure>
+    <svg viewBox="0 0 1280 450" role="img" aria-label="Diagramme des relations : users, organizer_profiles, events, ticket_types, orders, order_items, payments, tickets, signing_keys, ticket_scans et event_controllers">
+      <defs><marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0L10 5L0 10z" fill="currentColor"/></marker></defs>
+      <g id="edges"></g>
+      <g id="boxes"></g>
+    </svg>
+    <figcaption>Les flèches vont de la table référencée vers celle qui porte la clé étrangère. Les billets (bordure verte) sont le cœur antifraude : ils dépendent à la fois de la commande payée et de la clé de signature.</figcaption>
+  </figure>
+</div></section>
+
+<section id="garde-fous"><div class="wrap">
+  <h2>Ce que la base refuse, quoi que fasse l'application</h2>
+  <p class="lead">Chaque ligne relie une menace de l'audit de sécurité à la contrainte PostgreSQL qui la bloque. Une requête qui viole l'une de ces règles échoue et la transaction est annulée.</p>
+  <table class="guard stack">
+    <thead><tr><th>Menace</th><th>Contrainte</th><th>Effet</th></tr></thead>
+    <tbody id="guards"></tbody>
+  </table>
+</div></section>
+
+<section id="tables"><div class="wrap">
+  <h2>Les tables, domaine par domaine</h2>
+  <p class="lead">Montants en unités mineures (<code>bigint</code>, centimes) pour éviter les erreurs d'arrondi ; dates en <code>timestamptz</code> ; un <code>uuid</code> public sur chaque objet exposé par l'API pour que les identifiants séquentiels ne soient jamais devinables.</p>
+  <div id="domains"></div>
+</div></section>
+
+<section id="prevues"><div class="wrap">
+  <div class="todo">
+    <h2>Tables prévues au dossier, pas encore migrées</h2>
+    <ul>
+      <li><b>Partage des paiements</b> (<code>payment_splits</code>) : part organisateur et commission EVENT SECURE de chaque paiement, selon la formule.</li>
+      <li><b>Formules et abonnements</b> : Découverte, Standard, Premium, Abonnement, et la formule active de chaque organisateur.</li>
+      <li><b>Journal d'audit chaîné</b> : chaque entrée contient l'empreinte de la précédente ; conservation 10 ans pour les paiements, 1 an pour les connexions et les scans.</li>
+      <li><b>Remboursements</b> : demande, validation et lien avec le paiement d'origine.</li>
+    </ul>
+  </div>
+</div></section>
+</main>
+
+<footer><div class="wrap">Établi à partir des migrations de <code>backend/database/migrations</code> au 16 décembre 2026. Les tables techniques de Laravel (<code>cache</code>, <code>cache_locks</code>, <code>jobs</code>, <code>job_batches</code>, <code>failed_jobs</code>, <code>password_reset_tokens</code>, <code>personal_access_tokens</code>) sont comptées mais non détaillées.</div></footer>
+
+<script>
+{
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+const W=200,H=54,X=[20,280,540,800,1060],Y=[20,140,260,380];
+const B={
+  organizer_profiles:[0,1,'organisateurs, validation'],
+  users:[0,2,'comptes, MFA, statut'],
+  payment_methods:[0,3,'Orange Money, Visa…'],
+  venues:[1,0,'lieux, capacité'],
+  events:[1,1,'événements'],
+  orders:[1,2,'commandes'],
+  payments:[1,3,'transactions CinetPay'],
+  event_categories:[2,0,'catégories'],
+  ticket_types:[2,1,'tarifs et stock'],
+  order_items:[2,2,'une ligne = un billet'],
+  payment_events:[2,3,'webhooks reçus'],
+  signing_keys:[3,1,'clés Ed25519'],
+  tickets:[3,2,'billets signés'],
+  event_controllers:[4,3,'agents par événement'],
+  ticket_scans:[4,2,'journal des scans']
+};
+const E=[
+  ['M120 260V194','users','organizer_profiles','1 – 1',128,231,'start'],
+  ['M220 167H280','','','publie',250,159,'middle'],
+  ['M380 74V140','','','lieu',388,111,'start'],
+  ['M640 74V107H440V140','','','catégorie',540,99,'middle'],
+  ['M480 167H540','','','tarifs',510,159,'middle'],
+  ['M380 194V260','','','concerne',388,231,'start'],
+  ['M220 287H280','','','achète',250,279,'middle'],
+  ['M480 287H540','','','contient',510,279,'middle'],
+  ['M640 194V260','','','réserve',648,231,'start'],
+  ['M740 287H800','','','émet',770,279,'middle'],
+  ['M900 194V260','','','signe',908,231,'start'],
+  ['M1000 287H1060','','','scanné',1030,279,'middle'],
+  ['M380 314V380','','','payée par',388,351,'start'],
+  ['M220 407H280','','','moyen',250,399,'middle'],
+  ['M480 407H540','','','webhook',510,399,'middle'],
+  ['M1160 380V314','','','autorise',1168,351,'start']
+];
+document.getElementById('edges').innerHTML=E.map(e=>`<path class="edge" d="${e[0]}" marker-end="url(#arr)"/><text class="lbl" x="${e[4]}" y="${e[5]}" text-anchor="${e[6]}">${esc(e[3])}</text>`).join('');
+document.getElementById('boxes').innerHTML=Object.entries(B).map(([n,[c,r,s]])=>`<g class="box${n==='tickets'||n==='signing_keys'?' key':''}"><rect x="${X[c]}" y="${Y[r]}" width="${W}" height="${H}" rx="8"/><text class="n" x="${X[c]+14}" y="${Y[r]+23}">${esc(n)}</text><text class="s" x="${X[c]+14}" y="${Y[r]+42}">${esc(s)}</text></g>`).join('');
+
+const G=[
+  ['Survente','<code>ticket_types_quantities_check</code> : vendus + réservés ≤ total','La réservation qui dépasserait le stock est refusée, même avec deux achats simultanés.'],
+  ['Faux montant envoyé par le client','<code>orders_total_check</code>, <code>order_items_price_check</code>, <code>payments_amount_check</code> (&gt; 0)','Le total est recalculé côté serveur ; un montant nul ou négatif ne peut pas être enregistré.'],
+  ['Mélange de devises','Clé étrangère composite <code>order_items(order_id, currency) → orders(id, currency)</code>','Une ligne en USD ne peut pas appartenir à une commande en CDF.'],
+  ['Double paiement d\'une commande','Index unique partiel <code>payments_one_success_per_order</code>','Un seul paiement réussi ou remboursé par commande.'],
+  ['Rejeu de paiement','<code>payments.idempotency_key</code> unique, <code>(gateway, transaction_id)</code> unique','Le même paiement ou la même transaction CinetPay ne peut être enregistré deux fois.'],
+  ['Faux webhook','<code>payment_events.signature_valid</code> + charge utile conservée','Chaque notification est gardée avec le résultat de la vérification de signature, pour l\'enquête.'],
+  ['QR code recopié ou fabriqué','<code>tickets.token_hash</code> (SHA-256) unique ; <code>signing_kid → signing_keys</code>','La base ne contient pas le secret du QR : une fuite de la base ne permet pas de fabriquer des billets.'],
+  ['Clé de signature dupliquée','Index unique partiel <code>signing_keys_one_active</code>','Une seule clé active à la fois ; les anciennes restent pour vérifier les billets déjà émis.'],
+  ['Billet réémis en double','Index unique partiel <code>tickets_one_live_per_item</code>','Une ligne de commande n\'a qu\'un billet non annulé ; une réémission annule l\'ancien.'],
+  ['Double entrée au portail','Index unique partiel <code>ticket_scans_one_accepted</code>','Un billet ne peut être accepté qu\'une seule fois, même si deux agents scannent en même temps.'],
+  ['Agent hors de son événement','<code>event_controllers (event_id, user_id)</code> unique','Le scan vérifie l\'affectation ; un refus est journalisé en <code>NOT_ASSIGNED</code>.'],
+  ['Rejeu de code MFA','<code>users.mfa_last_timestep</code>, <code>mfa_recovery_codes.code_hash</code> unique','Un code TOTP déjà utilisé est refusé ; les codes de secours sont stockés hachés et à usage unique.'],
+  ['Suppression qui efface les preuves','<code>restrictOnDelete</code> sur commandes, paiements, billets, scans','On ne peut pas supprimer un événement ou un utilisateur qui a des transactions.'],
+  ['État incohérent','CHECK sur chaque <code>status</code> ; <code>orders_paid_at_check</code>, <code>tickets_used_at_check</code>, <code>events_dates_check</code>','Une commande payée a forcément une date de paiement, un billet utilisé une date d\'usage, un événement finit après son début.']
+];
+document.getElementById('guards').innerHTML=G.map(g=>`<tr><td>${g[0]}</td><td>${g[1]}</td><td>${g[2]}</td></tr>`).join('');
+
+const D=[
+ {id:'comptes',t:'Comptes et sécurité',p:'Identité, rôles (Spatie Permission), validation des organisateurs, double authentification et appareils connus.',tables:[
+  ['users','Tout compte : client, organisateur, agent, admin.',[
+   ['id','bigint','clé primaire'],['uuid','uuid','unique, identifiant public'],['name','varchar',''],['email','varchar','unique'],['email_verified_at','timestamp',''],['phone','text','chiffré par l\'application'],['password','varchar','haché (bcrypt/argon2)'],['status','varchar(16)','ACTIVE | SUSPENDED'],['mfa_enabled','boolean',''],['mfa_secret','text','chiffré'],['mfa_confirmed_at','timestamptz',''],['mfa_last_timestep','bigint','anti-rejeu TOTP'],['last_login_at','timestamptz','']]],
+  ['organizer_profiles','Demande d\'organisateur, validée par un admin.',[
+   ['user_id','→ users','unique (1 profil par compte)'],['company_name','varchar',''],['legal_id','varchar(64)','RCCM ou identifiant national'],['phone','text','chiffré'],['status','varchar(16)','PENDING | APPROVED | REJECTED | SUSPENDED'],['reviewed_by','→ users','admin qui a statué'],['reviewed_at','timestamptz',''],['rejection_reason','text','']]],
+  ['roles, permissions, model_has_roles, model_has_permissions, role_has_permissions','Rôles client, organizer, controller, admin (paquet Spatie).',[
+   ['roles.name','varchar','unique avec guard_name'],['model_has_roles','pivot','rôle ↔ utilisateur']]],
+  ['mfa_recovery_codes','Codes de secours si le téléphone est perdu.',[
+   ['user_id','→ users','cascade'],['code_hash','char(64)','unique, SHA-256'],['used_at','timestamptz','usage unique']]],
+  ['known_devices','Appareils déjà vus : alerte en cas de nouvelle connexion.',[
+   ['user_id','→ users','cascade'],['fingerprint','char(64)','HMAC, unique par utilisateur'],['ip','varchar(45)',''],['user_agent','varchar(255)',''],['first_seen_at / last_seen_at','timestamptz','']]],
+  ['notifications','Notifications de la cloche.',[
+   ['id','uuid','clé primaire'],['notifiable_type / _id','morph','destinataire'],['data','jsonb',''],['read_at','timestamptz','']]],
+  ['sessions','Sessions Laravel (cookies Sanctum).',[
+   ['id','varchar','clé primaire'],['user_id','bigint',''],['ip_address','varchar(45)',''],['last_activity','integer','indexé']]]
+ ]},
+ {id:'catalogue',t:'Catalogue',p:'Ce que le public voit : lieux, catégories, événements et tarifs.',tables:[
+  ['venues','Salles et lieux.',[['uuid','uuid','unique'],['name','varchar',''],['address','varchar',''],['city','varchar(100)','indexé'],['capacity','integer','> 0 ou NULL']]],
+  ['event_categories','Concert, conférence, sport…',[['name','varchar(100)',''],['slug','varchar(100)','unique']]],
+  ['events','Un événement d\'un organisateur.',[
+   ['uuid','uuid','unique'],['organizer_id','→ organizer_profiles','restrict'],['venue_id','→ venues','restrict'],['category_id','→ event_categories','restrict'],['title','varchar',''],['description','text',''],['starts_at / ends_at','timestamptz','fin > début'],['doors_open_at','timestamptz','≤ début'],['status','varchar(16)','DRAFT | PUBLISHED | CANCELLED | ENDED'],['cover_path','varchar',''],['published_at / cancelled_at','timestamptz',''],['deleted_at','timestamptz','suppression douce']],
+   'Index (status, starts_at) pour le catalogue.'],
+  ['ticket_types','Tarifs d\'un événement et leur stock.',[
+   ['uuid','uuid','unique'],['event_id','→ events','restrict'],['name','varchar(100)','VIP, Standard…'],['price','bigint','centimes, > 0'],['currency','char(3)','CDF | USD'],['quantity_total','integer','> 0'],['quantity_sold','integer','≥ 0'],['quantity_reserved','integer','≥ 0'],['max_per_order','integer','1 à quantity_total'],['sale_starts_at / sale_ends_at','timestamptz','fin > début'],['deleted_at','timestamptz','suppression douce']],
+   'CHECK : vendus + réservés ≤ total.']
+ ]},
+ {id:'commandes',t:'Commandes et paiements',p:'Une commande réserve du stock pour un temps limité ; le paiement passe par CinetPay et chaque webhook est conservé.',tables:[
+  ['orders','Panier validé d\'un client pour un événement.',[
+   ['uuid','uuid','unique'],['user_id','→ users','restrict'],['event_id','→ events','restrict'],['reference','varchar(20)','unique, lisible'],['currency','char(3)','CDF | USD'],['total_amount','bigint','recalculé serveur, > 0'],['status','varchar(20)','PENDING | PAID | EXPIRED | CANCELLED | REFUNDED'],['expires_at','timestamptz','fin de la réservation'],['paid_at / cancelled_at','timestamptz','paid_at obligatoire si PAID']],
+   'Index (status, expires_at) pour libérer le stock des commandes expirées.'],
+  ['order_items','Une ligne par billet, au nom du participant.',[
+   ['order_id + currency','→ orders(id, currency)','même devise imposée'],['ticket_type_id','→ ticket_types','restrict'],['attendee_name','varchar(100)','≥ 2 caractères'],['unit_price','bigint','> 0']]],
+  ['payment_methods','Moyens de paiement proposés.',[
+   ['code','varchar(30)','unique : ORANGE_MONEY, VISA…'],['name','varchar(60)',''],['provider','varchar(30)','cinetpay'],['channel','varchar(20)','MOBILE_MONEY | CREDIT_CARD'],['currencies','jsonb','["CDF","USD"]'],['is_active','boolean',''],['sort_order','smallint','']]],
+  ['payments','Une tentative de paiement d\'une commande.',[
+   ['uuid','uuid','unique'],['order_id','→ orders','restrict'],['gateway','varchar(30)','cinetpay, fake (tests)'],['method_code','varchar(30)',''],['transaction_id','varchar(64)','unique avec gateway'],['idempotency_key','varchar(100)','unique'],['amount','bigint','> 0'],['currency','char(3)',''],['status','varchar(20)','INITIATED | PENDING | SUCCEEDED | FAILED | DISPUTED | REFUNDED'],['gateway_status','varchar(60)','statut brut CinetPay'],['payment_url','text',''],['payer_phone_masked','varchar(30)','jamais en clair'],['operator_reference','varchar(100)',''],['paid_at / last_checked_at','timestamptz','']],
+   'Index unique partiel : un seul SUCCEEDED/REFUNDED par commande.'],
+  ['payment_events','Chaque notification reçue de CinetPay, vraie ou fausse.',[
+   ['payment_id','→ payments','null si inconnu'],['gateway','varchar(30)',''],['headers / payload','jsonb','brut, pour l\'enquête'],['signature_valid','boolean',''],['ip','varchar(45)',''],['received_at / processed_at','timestamptz',''],['processing_result','varchar(60)','']]]
+ ]},
+ {id:'billets',t:'Billets et contrôle d\'accès',p:'Le billet est signé en Ed25519 ; la base ne garde que l\'empreinte du jeton, et chaque scan est journalisé.',tables:[
+  ['signing_keys','Clés publiques de signature des QR codes.',[
+   ['kid','varchar(32)','unique, identifiant de clé'],['algorithm','varchar(16)','Ed25519 uniquement'],['public_key','varchar(64)','base64, 32 octets'],['status','varchar(10)','ACTIVE | RETIRED | REVOKED'],['activated_at / retired_at','timestamptz','']],
+   'Une seule clé ACTIVE (index unique partiel). La clé privée n\'est pas en base.'],
+  ['tickets','Billet émis après paiement.',[
+   ['uuid','uuid','unique'],['reference','varchar(20)','unique, imprimée'],['order_id','→ orders','restrict'],['order_item_id','→ order_items','restrict'],['event_id','→ events','restrict'],['attendee_name','varchar(100)','contrôle d\'identité'],['token_hash','char(64)','SHA-256 du nonce, unique'],['signing_kid','→ signing_keys(kid)','restrict'],['status','varchar(10)','VALID | USED | CANCELLED'],['issued_at / used_at / cancelled_at','timestamptz','used_at obligatoire si USED'],['replaced_by_id','→ tickets','réémission']],
+   'Un seul billet non annulé par ligne de commande.'],
+  ['event_controllers','Affectation d\'un agent à un événement et à une porte.',[
+   ['event_id','→ events','cascade'],['user_id','→ users','unique avec event_id'],['gate','varchar(50)',''],['assigned_by','→ users','']]],
+  ['ticket_scans','Journal de chaque scan, accepté ou refusé.',[
+   ['uuid','uuid','unique'],['ticket_id','→ tickets','null si QR illisible ou faux'],['event_id','→ events',''],['controller_id','→ users','restrict'],['gate','varchar(50)',''],['result','varchar(20)','ACCEPTED | ALREADY_USED | INVALID | WRONG_EVENT | CANCELLED | NOT_ASSIGNED'],['ip / user_agent','varchar',''],['scanned_at','timestamptz','']],
+   'Un seul ACCEPTED par billet (index unique partiel).']
+ ]}
+];
+document.getElementById('domains').innerHTML=D.map(d=>`<div class="dom" id="${d.id}"><h3>${esc(d.t)}</h3><p>${esc(d.p)}</p><div class="grid">${d.tables.map(([n,why,cols,chk])=>`<article class="card"><h4>${esc(n)}</h4><p class="why">${esc(why)}</p><table><tbody>${cols.map(c=>`<tr><td>${esc(c[0])}</td><td>${esc(c[1])}</td><td>${esc(c[2])}</td></tr>`).join('')}</tbody></table>${chk?`<p class="chk">${esc(chk)}</p>`:''}</article>`).join('')}</div></div>`).join('');
+}
+</script>
+</body>
+</html>
