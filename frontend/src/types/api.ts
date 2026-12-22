@@ -6,6 +6,9 @@ export type RoleName = "client" | "organizer" | "controller" | "admin";
 
 export type EventStatus = "DRAFT" | "PUBLISHED" | "CANCELLED" | "ENDED";
 
+/** Phase calculée par l'API sur les dates : la billetterie ferme au début de l'événement. */
+export type EventPhase = "UPCOMING" | "ONGOING" | "ENDED" | "CANCELLED";
+
 export type User = {
   uuid: string;
   name: string;
@@ -58,6 +61,9 @@ export type EventSummary = {
   title: string;
   description: string | null;
   status: EventStatus;
+  phase: EventPhase;
+  /** Commandes acceptées (événement publié et pas encore commencé). */
+  sales_open: boolean;
   starts_at: string;
   ends_at: string;
   doors_open_at: string | null;
@@ -66,6 +72,8 @@ export type EventSummary = {
   organizer?: { company_name: string };
   ticket_types?: TicketType[];
   published_at?: string | null;
+  /** Mis en avant dans « À la une » (formule Premium). Absent tant que l'API ne l'expose pas. */
+  is_featured?: boolean;
 };
 
 export type CursorPage<T> = {

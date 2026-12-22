@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import { Alert } from "@/components/ui/Alert";
+import { PhaseBadge } from "@/features/catalog/EventCard";
 import { TicketPicker } from "@/features/checkout/TicketPicker";
 import { fetchPublic } from "@/lib/api-server";
 import { formatDateTime, formatTime } from "@/lib/format";
@@ -36,9 +38,14 @@ async function EventDetail({ params }: { params: PageProps<"/evenements/[uuid]">
   return (
     <article className="mt-6 flex flex-col gap-8">
       <header className="flex flex-col gap-3">
-        {event.category ? (
-          <span className="w-fit rounded-full bg-lime px-3 py-1 text-xs font-medium">{event.category.name}</span>
-        ) : null}
+        <div className="flex items-center gap-2">
+          {event.category ? (
+            <span className="w-fit rounded-full bg-lime px-3 py-1 text-xs font-medium">{event.category.name}</span>
+          ) : null}
+          <span className="flex">
+            <PhaseBadge phase={event.phase} />
+          </span>
+        </div>
         <h1 className="text-3xl font-semibold tracking-tight sm:text-4xl">{event.title}</h1>
         <dl className="grid gap-2 text-sm text-muted sm:grid-cols-2">
           <div>
@@ -78,7 +85,20 @@ async function EventDetail({ params }: { params: PageProps<"/evenements/[uuid]">
         <h2 id="billets" className="text-xl font-semibold">
           Billets
         </h2>
-        <TicketPicker eventUuid={event.uuid} ticketTypes={event.ticket_types ?? []} />
+        {event.sales_open ? (
+          <TicketPicker eventUuid={event.uuid} ticketTypes={event.ticket_types ?? []} />
+        ) : (
+          <Alert>
+            {event.phase === "ENDED"
+              ? "Cet événement est terminé : la billetterie est fermée."
+              : "L’événement a commencé : la vente en ligne est close."}{" "}
+            Vos billets restent disponibles dans{" "}
+            <Link href="/billets" className="font-medium underline">
+              Mes billets
+            </Link>
+            .
+          </Alert>
+        )}
       </section>
     </article>
   );

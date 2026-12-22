@@ -1,29 +1,36 @@
 @import "tailwindcss";
 
-/* Palette du dossier d'architecture : vert profond, lime-blanc, corail pour les alertes. */
+/*
+ * Charte EVENT SECURE : bleu marine, blanc et vert, style sobre et rassurant.
+ * Le vert marque ce qui est confirmé et l'action principale ; le rouge est réservé aux refus.
+ */
 :root {
   --background: #ffffff;
-  --foreground: #0f1f1b;
-  --muted: #4d615b;
-  --line: #d7e2de;
-  --soft: #f2f7f4;
-  --brand: #00463c;
-  --brand-hover: #00695a;
-  --lime: #e6f5c8;
-  --danger: #c8412c;
+  --foreground: #0f172a;
+  --muted: #475569;
+  --line: #e2e8f0;
+  --soft: #f5f7fa;
+  --brand: #0e7c55;
+  --brand-hover: #0a5f41;
+  --lime: #e7f5ee;
+  --danger: #b42318;
+  /* Bandeaux marine (en-tête, accueil, pied de page) : identiques en mode clair et sombre */
+  --navy: #0b1f3a;
+  --navy-soft: #13294b;
+  --navy-line: #1e3558;
 }
 
 @media (prefers-color-scheme: dark) {
   :root {
-    --background: #0f1513;
-    --foreground: #e6efec;
-    --muted: #9fb3ad;
-    --line: #26332f;
-    --soft: #16201d;
-    --brand: #8fd6b8;
-    --brand-hover: #b5e6cf;
-    --lime: #1d3328;
-    --danger: #ff8a75;
+    --background: #0b1220;
+    --foreground: #e6edf5;
+    --muted: #9aa8bb;
+    --line: #22324a;
+    --soft: #111c2e;
+    --brand: #3ccb91;
+    --brand-hover: #6edaae;
+    --lime: #123a2a;
+    --danger: #ff8a80;
   }
 }
 
@@ -37,8 +44,12 @@
   --color-brand-hover: var(--brand-hover);
   --color-lime: var(--lime);
   --color-danger: var(--danger);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-navy: var(--navy);
+  --color-navy-soft: var(--navy-soft);
+  --color-navy-line: var(--navy-line);
+  --font-sans: var(--font-inter);
+  --font-heading: var(--font-plex-sans);
+  --font-mono: var(--font-plex-mono);
 }
 
 body {
@@ -47,10 +58,16 @@ body {
   font-family: var(--font-sans), system-ui, sans-serif;
 }
 
-/* Le texte du bouton principal reste lisible sur le vert clair du mode sombre */
+h1,
+h2,
+h3 {
+  font-family: var(--font-heading), var(--font-sans), system-ui, sans-serif;
+}
+
+/* Texte posé sur le vert : blanc en mode clair, foncé sur le vert clair du mode sombre */
 @media (prefers-color-scheme: dark) {
   .on-brand {
-    color: #0f1513;
+    color: #0b1220;
   }
 }
 @media (prefers-color-scheme: light) {

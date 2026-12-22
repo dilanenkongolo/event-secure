@@ -91,7 +91,9 @@ export function OrganizerEventList() {
       ) : (
         <ul className="divide-y divide-line rounded-2xl border border-line">
           {events?.map((event) => {
-            const status = STATUS[event.status];
+            // Date passée : « Terminé » tout de suite, sans attendre le changement de statut côté serveur
+            const status = event.status === "PUBLISHED" && event.phase === "ENDED" ? STATUS.ENDED : STATUS[event.status];
+            const locked = event.phase === "ONGOING" || event.phase === "ENDED";
             const sold = (event.ticket_types ?? []).reduce((sum, t) => sum + (t.quantity_sold ?? 0), 0);
             const total = (event.ticket_types ?? []).reduce((sum, t) => sum + (t.quantity_total ?? 0), 0);
             return (
@@ -110,7 +112,7 @@ export function OrganizerEventList() {
                   {sold} / {total} billets vendus
                 </span>
                 <div className="flex gap-2">
-                  {event.status === "PUBLISHED" ? (
+                  {event.status === "PUBLISHED" || event.status === "ENDED" ? (
                     <Link href={`/evenements/${event.uuid}`} className={buttonSecondary}>
                       Voir
                     </Link>
@@ -120,7 +122,7 @@ export function OrganizerEventList() {
                       Contrôle
                     </Link>
                   ) : null}
-                  {event.status === "DRAFT" ? (
+                  {event.status === "DRAFT" && !locked ? (
                     <button type="button" className={buttonPrimary} disabled={busy === event.uuid} onClick={() => publish(event.uuid)}>
                       {busy === event.uuid ? "Publication…" : "Publier"}
                     </button>

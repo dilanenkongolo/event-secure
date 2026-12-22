@@ -76,7 +76,13 @@ function messageFor(status: number, payload: { message?: string } | null): strin
   if (status === 404) return "Ressource introuvable.";
   if (status === 419) return "Votre session a expiré. Réessayez.";
   if (status === 429) return payload?.message ?? "Trop de tentatives. Patientez avant de réessayer.";
-  if (status >= 500) return "Le service est momentanément indisponible.";
+  if (status >= 500) {
+    // En local, une réponse sans corps JSON signifie presque toujours que l'API (Docker) est arrêtée
+    if (process.env.NODE_ENV === "development" && !payload) {
+      return "API injoignable : démarrez Docker puis lancez « docker compose up -d » à la racine du projet.";
+    }
+    return "Le service est momentanément indisponible.";
+  }
   return payload?.message ?? "La requête a échoué.";
 }
 

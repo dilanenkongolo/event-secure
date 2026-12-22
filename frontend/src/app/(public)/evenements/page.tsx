@@ -11,7 +11,7 @@ export const metadata: Metadata = { title: "Événements" };
 type SearchParams = PageProps<"/evenements">["searchParams"];
 
 /** Seuls ces paramètres sont transmis à l'API. */
-const FILTERS = ["q", "city", "category", "from", "cursor"] as const;
+const FILTERS = ["q", "city", "category", "from", "cursor", "periode"] as const;
 
 async function readFilters(searchParams: SearchParams) {
   const raw = await searchParams;
@@ -33,6 +33,10 @@ export default function Page({ searchParams }: PageProps<"/evenements">) {
 
       <Suspense fallback={<div className="mb-8 h-24 animate-pulse rounded-2xl bg-soft" />}>
         <Filters searchParams={searchParams} />
+      </Suspense>
+
+      <Suspense fallback={null}>
+        <PeriodTabs searchParams={searchParams} />
       </Suspense>
 
       <Suspense fallback={<ResultsSkeleton />}>
@@ -77,6 +81,32 @@ async function Filters({ searchParams }: { searchParams: SearchParams }) {
         ) : null}
       </div>
     </form>
+  );
+}
+
+/** À venir (en cours compris) ou passés : les événements terminés restent consultables. */
+async function PeriodTabs({ searchParams }: { searchParams: SearchParams }) {
+  const filters = await readFilters(searchParams);
+  const past = filters.periode === "passes";
+  // Changer d'onglet repart de la première page
+  const { q, city, category, from } = filters;
+  const rest = Object.fromEntries(Object.entries({ q, city, category, from }).filter(([, v]) => v !== undefined)) as Record<string, string>;
+  const tab = (active: boolean) =>
+    `rounded-md px-3 py-1.5 text-sm font-medium ${active ? "bg-navy text-white" : "text-muted hover:text-foreground"}`;
+
+  return (
+    <nav aria-label="Période" className="mb-6 flex gap-2">
+      <Link href={`/evenements?${new URLSearchParams(rest)}`} className={tab(!past)} aria-current={past ? undefined : "page"}>
+        À venir
+      </Link>
+      <Link
+        href={`/evenements?${new URLSearchParams({ ...rest, periode: "passes" })}`}
+        className={tab(past)}
+        aria-current={past ? "page" : undefined}
+      >
+        Passés
+      </Link>
+    </nav>
   );
 }
 

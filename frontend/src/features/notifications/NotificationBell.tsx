@@ -48,7 +48,7 @@ export function NotificationBell() {
       href="/notifications"
       aria-label={label}
       title={label}
-      className="relative grid size-9 place-items-center rounded-lg text-muted hover:bg-soft hover:text-foreground"
+      className="relative grid size-9 place-items-center rounded-lg text-slate-300 hover:bg-white/10 hover:text-white"
     >
       <svg aria-hidden viewBox="0 0 24 24" className="size-5" fill="none" stroke="currentColor" strokeWidth={1.8}>
         <path strokeLinecap="round" strokeLinejoin="round" d="M6 8a6 6 0 1 1 12 0c0 7 3 9 3 9H3s3-2 3-9" />
