@@ -136,6 +136,38 @@ class OrganizerEventTest extends TestCase
             ->assertJsonPath('data.title', 'Nouveau titre');
     }
 
+    public function test_un_evenement_passe_ne_peut_pas_etre_redate_pour_etre_reutilise(): void
+    {
+        $organizer = $this->approvedOrganizer();
+        $owned = fn (array $state) => Event::factory()->for($organizer->organizerProfile, 'organizer')->create($state + [
+            'doors_open_at' => null,
+            'starts_at' => now()->subDays(3),
+            'ends_at' => now()->subDays(3)->addHours(4),
+        ]);
+
+        // Passé, sans aucune vente, encore « publié » (avant la tâche planifiée) ou déjà terminé
+        $published = $owned(['status' => 'PUBLISHED', 'published_at' => now()->subWeek()]);
+        $ended = $owned(['status' => 'ENDED', 'published_at' => now()->subWeek()]);
+        $oldDraft = $owned(['status' => 'DRAFT']);
+        $this->actingAs($organizer);
+
+        $future = ['starts_at' => now()->addMonth()->toIso8601String(), 'ends_at' => now()->addMonth()->addHours(4)->toIso8601String()];
+        foreach ([$published, $ended, $oldDraft] as $event) {
+            $this->patchJson("/api/v1/organizer/events/{$event->uuid}", $future)->assertForbidden();
+            $this->patchJson("/api/v1/organizer/events/{$event->uuid}", ['title' => 'Édition 2027'])->assertForbidden();
+            $this->postJson("/api/v1/organizer/events/{$event->uuid}/ticket-types", [])->assertForbidden();
+            $this->assertTrue($event->refresh()->starts_at->isPast());
+        }
+
+        $this->postJson("/api/v1/organizer/events/{$published->uuid}/cancel")->assertUnprocessable();
+
+        // Un événement en cours est figé lui aussi
+        $ongoing = $owned(['status' => 'PUBLISHED', 'published_at' => now()->subWeek(), 'starts_at' => now()->subHour(), 'ends_at' => now()->addHours(3)]);
+        $this->patchJson("/api/v1/organizer/events/{$ongoing->uuid}", ['title' => 'Autre'])
+            ->assertForbidden()
+            ->assertJsonPath('message', 'Cet événement a déjà eu lieu ou est en cours : il ne peut plus être modifié. Créez un nouvel événement pour une nouvelle date.');
+    }
+
     public function test_suppression_d_un_brouillon_et_refus_pour_un_publie(): void
     {
         $organizer = $this->approvedOrganizer();

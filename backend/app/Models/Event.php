@@ -83,6 +83,28 @@ class Event extends Model
         $query->where('status', EventStatus::Published);
     }
 
+    /**
+     * La billetterie ferme au début de l'événement : plus aucune commande ensuite.
+     */
+    public function salesOpen(): bool
+    {
+        return $this->status === EventStatus::Published && $this->starts_at->isFuture();
+    }
+
+    /**
+     * Phase affichée : UPCOMING (à venir), ONGOING (en cours), ENDED (terminé), CANCELLED.
+     * Calculée sur les dates : elle change à l'heure exacte, sans attendre events:mark-ended.
+     */
+    public function phase(): string
+    {
+        return match (true) {
+            $this->status === EventStatus::Cancelled => 'CANCELLED',
+            $this->status === EventStatus::Ended || $this->ends_at->isPast() => 'ENDED',
+            $this->starts_at->isPast() => 'ONGOING',
+            default => 'UPCOMING',
+        };
+    }
+
     public function isOwnedBy(User $user): bool
     {
         return $user->organizerProfile !== null

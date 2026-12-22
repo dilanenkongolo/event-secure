@@ -112,6 +112,16 @@ class DemoSeeder extends Seeder
                 ],
             ],
             [
+                // Événement passé : vitrine « Événements déjà réalisés » de la page d'accueil
+                'title' => 'Nuit de la Rumba 2026',
+                'description' => 'Édition 2026 : plus de 3 000 spectateurs, billets nominatifs contrôlés à l\'entrée.',
+                'venue' => 'Stade des Martyrs', 'category' => 'concert',
+                'starts_at' => $day(-20, 18), 'hours' => 5, 'status' => EventStatus::Ended,
+                'types' => [
+                    ['Pelouse', 10_000_00, Currency::CDF, 3000, 10],
+                ],
+            ],
+            [
                 'title' => 'Soirée humour au Palais du Peuple',
                 'description' => 'Plateau d\'humoristes kinois.',
                 'venue' => 'Palais du Peuple', 'category' => 'humour',
@@ -132,7 +142,7 @@ class DemoSeeder extends Seeder
                 'ends_at' => $data['starts_at']->addHours($data['hours']),
                 'doors_open_at' => $data['starts_at']->subHours(2),
                 'status' => $data['status'],
-                'published_at' => $data['status'] === EventStatus::Published ? now() : null,
+                'published_at' => in_array($data['status'], [EventStatus::Published, EventStatus::Ended], true) ? now() : null,
             ])->save();
 
             foreach ($data['types'] as [$name, $price, $currency, $quantity, $maxPerOrder]) {

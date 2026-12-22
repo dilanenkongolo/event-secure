@@ -18,6 +18,7 @@ use Illuminate\Foundation\Inspiring;
 use Illuminate\Support\Facades\Artisan;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Schedule;
 use Illuminate\Validation\ValidationException;
 
@@ -123,3 +124,20 @@ Artisan::command('rates:set {rate : CDF pour 1 USD, ex. 2850} {--force : accepte
 
     return 0;
 })->purpose('Enregistre le taux USD → CDF appliqué aux paiements');
+
+// ---------- Fin des événements ----------
+
+Artisan::command('events:mark-ended', function () {
+    // Après la fermeture du contrôle d'accès, pour ne jamais bloquer un agent encore à la porte
+    $count = Event::query()
+        ->where('status', EventStatus::Published)
+        ->where('ends_at', '<', now()->subMinutes((int) config('access.closes_after_minutes')))
+        ->update(['status' => EventStatus::Ended->value, 'updated_at' => now()]);
+
+    if ($count > 0) {
+        Log::info('events.ended', ['count' => $count]);
+    }
+    $this->info("{$count} événement(s) terminé(s).");
+})->purpose('Passe au statut ENDED les événements terminés');
+
+Schedule::command('events:mark-ended')->everyFiveMinutes()->withoutOverlapping();

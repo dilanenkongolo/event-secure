@@ -12,7 +12,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\AnonymousResourceCollection;
 
 /**
- * Catalogue public : seuls les événements publiés sont visibles.
+ * Catalogue public : événements publiés, et événements terminés (consultables, billetterie fermée).
  * Un brouillon, un événement annulé ou supprimé répond 404.
  */
 class EventController extends Controller
@@ -26,11 +26,18 @@ class EventController extends Controller
             'from' => ['sometimes', 'nullable', 'date'],
             'to' => ['sometimes', 'nullable', 'date', 'after_or_equal:from'],
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
+            // a_venir (défaut) : en cours ou à venir ; passes : terminés, du plus récent au plus ancien
+            'periode' => ['sometimes', 'nullable', 'in:a_venir,passes'],
         ]);
 
+        $past = ($filters['periode'] ?? null) === 'passes';
+
         $events = Event::query()
-            ->publiclyVisible()
-            ->where('ends_at', '>', now())
+            ->when(
+                $past,
+                fn (Builder $q) => $q->whereIn('status', [EventStatus::Published, EventStatus::Ended])->where('ends_at', '<=', now()),
+                fn (Builder $q) => $q->publiclyVisible()->where('ends_at', '>', now()),
+            )
             ->with(['venue', 'category', 'organizer', 'ticketTypes'])
             ->when($filters['q'] ?? null, fn (Builder $q, string $term) => $q->where(
                 'title', 'ilike', '%'.addcslashes($term, '%_\\').'%'
@@ -43,8 +50,8 @@ class EventController extends Controller
             ))
             ->when($filters['from'] ?? null, fn (Builder $q, string $from) => $q->where('starts_at', '>=', $from))
             ->when($filters['to'] ?? null, fn (Builder $q, string $to) => $q->where('starts_at', '<=', $to))
-            ->orderBy('starts_at')
-            ->orderBy('id')
+            ->orderBy('starts_at', $past ? 'desc' : 'asc')
+            ->orderBy('id', $past ? 'desc' : 'asc')
             ->cursorPaginate($filters['per_page'] ?? 12)
             ->withQueryString();
 
@@ -65,8 +72,9 @@ class EventController extends Controller
         return TicketTypeResource::collection($event->ticketTypes()->orderBy('price')->get());
     }
 
+    /** Publié ou terminé : un événement passé reste consultable (billetterie fermée). */
     private function ensureVisible(Event $event): void
     {
-        abort_unless($event->status === EventStatus::Published, 404);
+        abort_unless(in_array($event->status, [EventStatus::Published, EventStatus::Ended], true), 404);
     }
 }

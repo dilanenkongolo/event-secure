@@ -74,7 +74,7 @@ class EventService
             /** @var Event $locked */
             $locked = Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
 
-            if (! in_array($locked->status, [EventStatus::Draft, EventStatus::Published], true)) {
+            if (! in_array($locked->status, [EventStatus::Draft, EventStatus::Published], true) || $locked->ends_at->isPast()) {
                 throw ValidationException::withMessages(['status' => 'Cet événement ne peut plus être annulé.']);
             }
 

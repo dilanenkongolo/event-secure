@@ -38,9 +38,15 @@ class EventPolicy
             return $owns;
         }
 
-        return in_array($event->status, [EventStatus::Draft, EventStatus::Published], true)
-            ? Response::allow()
-            : Response::deny('Un événement annulé ou terminé ne peut plus être modifié.');
+        if (! in_array($event->status, [EventStatus::Draft, EventStatus::Published], true)) {
+            return Response::deny('Un événement annulé ou terminé ne peut plus être modifié.');
+        }
+
+        // Un événement commencé ou passé est figé (dates, lieu, billets) : il ne peut pas être
+        // redaté pour être réutilisé. Chaque nouvelle édition est un nouvel événement (nouveau contrat).
+        return $event->starts_at->isPast()
+            ? Response::deny('Cet événement a déjà eu lieu ou est en cours : il ne peut plus être modifié. Créez un nouvel événement pour une nouvelle date.')
+            : Response::allow();
     }
 
     public function delete(User $user, Event $event): Response

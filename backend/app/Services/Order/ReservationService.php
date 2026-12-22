@@ -2,7 +2,6 @@
 
 namespace App\Services\Order;
 
-use App\Enums\EventStatus;
 use App\Enums\OrderStatus;
 use App\Models\Event;
 use App\Models\Order;
@@ -44,7 +43,7 @@ class ReservationService
 
             // Verrou partagé : l'événement ne peut pas être annulé pendant la réservation
             $event = Event::query()->whereKey($event->id)->sharedLock()->firstOrFail();
-            if ($event->status !== EventStatus::Published || $event->starts_at->isPast()) {
+            if (! $event->salesOpen()) {
                 $this->fail('Cet événement n’est pas ou plus en vente.');
             }
 

@@ -31,6 +31,8 @@ class EventResource extends JsonResource
             'title' => $this->title,
             'description' => $this->description,
             'status' => $this->status->value,
+            'phase' => $this->phase(),
+            'sales_open' => $this->salesOpen(),
             'starts_at' => $this->starts_at->toIso8601String(),
             'ends_at' => $this->ends_at->toIso8601String(),
             'doors_open_at' => $this->doors_open_at?->toIso8601String(),
