@@ -71,10 +71,23 @@ class EventPolicy
         return $this->owns($user, $event);
     }
 
-    /** Gestion des types de billets d'un événement. */
+    /**
+     * Gestion des types de billets : possible jusqu'à la fin de l'événement, même en cours,
+     * pour remettre des places en vente. Une quantité ne descend jamais sous les billets
+     * vendus ou réservés (TicketTypeService, et contrainte CHECK en base).
+     */
     public function manageTicketTypes(User $user, Event $event): Response
     {
-        return $this->update($user, $event);
+        $owns = $this->owns($user, $event);
+        if ($owns->denied()) {
+            return $owns;
+        }
+
+        if (! in_array($event->status, [EventStatus::Draft, EventStatus::Published], true) || $event->ends_at->isPast()) {
+            return Response::deny('Cet événement est terminé ou annulé : ses billets ne peuvent plus être modifiés.');
+        }
+
+        return Response::allow();
     }
 
     private function owns(User $user, Event $event): Response

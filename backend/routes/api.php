@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\V1\Admin\PaymentController as AdminPaymentControlle
 use App\Http\Controllers\Api\V1\Admin\TicketController as AdminTicketController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\MfaController;
+use App\Http\Controllers\Api\V1\ContactRequestController;
 use App\Http\Controllers\Api\V1\Controller\AccessController;
 use App\Http\Controllers\Api\V1\Dev\FakeGatewayController;
 use App\Http\Controllers\Api\V1\NotificationController;
@@ -48,6 +49,9 @@ Route::prefix('auth')->group(function () {
     });
 });
 
+// Coordonnées publiques de l'équipe commerciale (WhatsApp)
+Route::get('contact/info', [ContactRequestController::class, 'info'])->middleware('throttle:api');
+
 // ---------- Catalogue public (M3, M4) ----------
 Route::middleware('throttle:api')->group(function () {
     Route::get('events', [PublicEventController::class, 'index']);
@@ -79,6 +83,9 @@ Route::middleware(['auth:sanctum', 'active', 'throttle:api'])->group(function ()
     Route::get('notifications/unread-count', [NotificationController::class, 'unreadCount']);
     Route::post('notifications/read-all', [NotificationController::class, 'readAll']);
     Route::post('notifications/{id}/read', [NotificationController::class, 'read']);
+
+    // Contrat sur mesure et demandes spéciales (organisateurs)
+    Route::post('contact-requests', [ContactRequestController::class, 'store'])->middleware('throttle:contact');
 
     // Simulateur de la passerelle factice : répond 404 en production
     Route::get('dev/fake-gateway/{transaction}', [FakeGatewayController::class, 'show']);

@@ -161,11 +161,46 @@ class OrganizerEventTest extends TestCase
 
         $this->postJson("/api/v1/organizer/events/{$published->uuid}/cancel")->assertUnprocessable();
 
-        // Un événement en cours est figé lui aussi
+        // Un événement en cours est figé lui aussi (dates, titre)…
         $ongoing = $owned(['status' => 'PUBLISHED', 'published_at' => now()->subWeek(), 'starts_at' => now()->subHour(), 'ends_at' => now()->addHours(3)]);
         $this->patchJson("/api/v1/organizer/events/{$ongoing->uuid}", ['title' => 'Autre'])
             ->assertForbidden()
             ->assertJsonPath('message', 'Cet événement a déjà eu lieu ou est en cours : il ne peut plus être modifié. Créez un nouvel événement pour une nouvelle date.');
+    }
+
+    public function test_billets_ajoutes_a_tout_moment_jamais_sous_les_ventes(): void
+    {
+        $organizer = $this->approvedOrganizer();
+        $event = Event::factory()->published()->for($organizer->organizerProfile, 'organizer')->create([
+            'doors_open_at' => null,
+            'starts_at' => now()->subHour(),   // événement en cours
+            'ends_at' => now()->addHours(3),
+        ]);
+        $type = TicketType::factory()->for($event)->sold(8)->create(['quantity_total' => 10, 'max_per_order' => 5]);
+        $url = "/api/v1/organizer/events/{$event->uuid}/ticket-types";
+        $this->actingAs($organizer);
+
+        // Billets épuisés ou presque : l'organisateur en remet en vente pendant l'événement
+        $this->patchJson("{$url}/{$type->uuid}", ['quantity_total' => 60])
+            ->assertOk()
+            ->assertJsonPath('data.quantity_total', 60)
+            ->assertJsonPath('data.available', 52);
+
+        // Nouveau type de billet pendant l'événement
+        $this->postJson($url, ['name' => 'Sur place', 'price' => 20_000_00, 'currency' => 'CDF', 'quantity_total' => 100])
+            ->assertCreated();
+
+        // Jamais sous les billets déjà vendus
+        $this->patchJson("{$url}/{$type->uuid}", ['quantity_total' => 7])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('quantity_total');
+        $this->patchJson("{$url}/{$type->uuid}", ['quantity_total' => 8])->assertOk(); // = vendus : autorisé (complet)
+        $this->assertSame(8, $type->refresh()->quantity_total);
+
+        // Événement terminé : plus aucune modification des billets
+        $event->forceFill(['starts_at' => now()->subHours(6), 'ends_at' => now()->subHour()])->save();
+        $this->patchJson("{$url}/{$type->uuid}", ['quantity_total' => 100])->assertForbidden();
+        $this->postJson($url, ['name' => 'Après coup', 'price' => 1_000_00, 'currency' => 'CDF', 'quantity_total' => 10])->assertForbidden();
     }
 
     public function test_suppression_d_un_brouillon_et_refus_pour_un_publie(): void

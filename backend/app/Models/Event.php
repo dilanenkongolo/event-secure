@@ -84,11 +84,11 @@ class Event extends Model
     }
 
     /**
-     * La billetterie ferme au début de l'événement : plus aucune commande ensuite.
+     * La billetterie reste ouverte jusqu'à la fin de l'événement (achat sur place possible).
      */
     public function salesOpen(): bool
     {
-        return $this->status === EventStatus::Published && $this->starts_at->isFuture();
+        return $this->status === EventStatus::Published && $this->ends_at->isFuture();
     }
 
     /**

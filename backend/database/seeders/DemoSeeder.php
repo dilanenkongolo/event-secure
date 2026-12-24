@@ -151,7 +151,7 @@ class DemoSeeder extends Seeder
                     'currency' => $currency,
                     'quantity_total' => $quantity,
                     'max_per_order' => $maxPerOrder,
-                    'sale_ends_at' => $event->starts_at,
+                    'sale_ends_at' => $event->ends_at,
                 ]);
             }
         }

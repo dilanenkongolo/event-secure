@@ -39,17 +39,23 @@ class EventEndTest extends TestCase
             ->assertJsonPath('data.sales_open', true);
     }
 
-    public function test_evenement_commence_vente_close(): void
+    public function test_evenement_en_cours_toujours_en_vente_jusqu_a_la_fin(): void
     {
         $type = $this->eventAt(-1, 3);
 
         $this->getJson("/api/v1/events/{$type->event->uuid}")
             ->assertOk()
             ->assertJsonPath('data.phase', 'ONGOING')
-            ->assertJsonPath('data.sales_open', false);
+            ->assertJsonPath('data.sales_open', true);
 
-        // Toujours listé (en cours), mais aucune commande possible
         $this->getJson('/api/v1/events')->assertJsonPath('data.0.uuid', $type->event->uuid);
+        $this->placeOrder($this->userWithRole(Role::Client), $type->event, [$type->uuid => 1])->assertCreated();
+    }
+
+    public function test_evenement_termine_plus_aucune_commande(): void
+    {
+        $type = $this->eventAt(-6, -1);
+
         $this->placeOrder($this->userWithRole(Role::Client), $type->event, [$type->uuid => 1])->assertUnprocessable();
     }
 
