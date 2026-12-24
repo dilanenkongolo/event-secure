@@ -89,10 +89,7 @@ async function EventDetail({ params }: { params: PageProps<"/evenements/[uuid]">
           <TicketPicker eventUuid={event.uuid} ticketTypes={event.ticket_types ?? []} />
         ) : (
           <Alert>
-            {event.phase === "ENDED"
-              ? "Cet événement est terminé : la billetterie est fermée."
-              : "L’événement a commencé : la vente en ligne est close."}{" "}
-            Vos billets restent disponibles dans{" "}
+            Cet événement est terminé : la billetterie est fermée. Vos billets restent disponibles dans{" "}
             <Link href="/billets" className="font-medium underline">
               Mes billets
             </Link>

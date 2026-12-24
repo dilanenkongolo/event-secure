@@ -62,7 +62,7 @@ export type EventSummary = {
   description: string | null;
   status: EventStatus;
   phase: EventPhase;
-  /** Commandes acceptées (événement publié et pas encore commencé). */
+  /** Commandes acceptées : événement publié et pas encore terminé (vente possible pendant l'événement). */
   sales_open: boolean;
   starts_at: string;
   ends_at: string;

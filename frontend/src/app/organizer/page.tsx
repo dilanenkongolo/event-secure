@@ -3,6 +3,7 @@ import Link from "next/link";
 import { Suspense } from "react";
 import { buttonPrimary } from "@/components/ui/styles";
 import { RequireOrganizer } from "@/features/auth/RequireOrganizer";
+import { CustomContractCard } from "@/features/catalog/CustomContractCard";
 import { OrganizerEventList } from "@/features/catalog/OrganizerEventList";
 
 export const metadata: Metadata = { title: "Mes événements" };
@@ -24,6 +25,7 @@ export default function Page() {
         <Suspense fallback={<div className="h-48 animate-pulse rounded-2xl bg-soft" />}>
           <OrganizerEventList />
         </Suspense>
+        <CustomContractCard />
       </RequireOrganizer>
     </main>
   );

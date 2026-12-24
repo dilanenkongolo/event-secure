@@ -117,6 +117,11 @@ export function OrganizerEventList() {
                       Voir
                     </Link>
                   ) : null}
+                  {(event.status === "PUBLISHED" || event.status === "DRAFT") && event.phase !== "ENDED" ? (
+                    <Link href={`/organizer/evenements/${event.uuid}/billets`} className={buttonSecondary}>
+                      Billets
+                    </Link>
+                  ) : null}
                   {event.status === "PUBLISHED" ? (
                     <Link href={`/organizer/evenements/${event.uuid}/controle`} className={buttonSecondary}>
                       Contrôle
