@@ -18,7 +18,7 @@ use Illuminate\Validation\Rule;
  */
 class ContactRequestController extends Controller
 {
-    /** Coordonnées publiques de l'équipe commerciale (numéro WhatsApp configuré côté serveur). */
+    /** Coordonnées publiques de l'équipe commerciale (WhatsApp et e-mail configurés côté serveur). */
     public function info(): JsonResponse
     {
         $number = preg_replace('/\D/', '', (string) config('contact.whatsapp_number'));
@@ -28,8 +28,16 @@ class ContactRequestController extends Controller
             $number = config('contact.country_code').substr($number, 1);
         }
 
+        $countryCode = (string) config('contact.country_code');
+        $email = trim((string) config('contact.email'));
+
         return response()->json(['data' => [
             'whatsapp' => $number !== '' ? $number : null,
+            // Affichage local pour les numéros du pays : « 0971 428 243 »
+            'phone_display' => $number === '' ? null : (str_starts_with($number, $countryCode)
+                ? preg_replace('/^(\d{4})(\d{3})(\d+)$/', '$1 $2 $3', '0'.substr($number, strlen($countryCode)))
+                : '+'.$number),
+            'email' => filter_var($email, FILTER_VALIDATE_EMAIL) ? $email : null,
         ]]);
     }
 

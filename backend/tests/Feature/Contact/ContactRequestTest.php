@@ -32,7 +32,15 @@ class ContactRequestTest extends TestCase
 
         // Format local : le 0 initial est remplacé par l'indicatif pays (wa.me l'exige)
         config(['contact.whatsapp_number' => '0971 428 243']);
-        $this->getJson('/api/v1/contact/info')->assertOk()->assertJsonPath('data.whatsapp', '243971428243');
+        $this->getJson('/api/v1/contact/info')->assertOk()
+            ->assertJsonPath('data.whatsapp', '243971428243')
+            ->assertJsonPath('data.phone_display', '0971 428 243');
+
+        // E-mail du projet : exposé seulement s'il est valide
+        config(['contact.email' => 'contact@example.test']);
+        $this->getJson('/api/v1/contact/info')->assertJsonPath('data.email', 'contact@example.test');
+        config(['contact.email' => 'pas-une-adresse']);
+        $this->getJson('/api/v1/contact/info')->assertJsonPath('data.email', null);
     }
 
     public function test_demande_enregistree_et_transmise_aux_administrateurs(): void

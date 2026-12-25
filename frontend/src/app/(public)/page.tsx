@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
 import { EventCard } from "@/features/catalog/EventCard";
+import { CustomOfferBanner } from "@/features/contact/CustomOfferBanner";
 import { CreateEventButton } from "@/features/home/CreateEventButton";
 import { TicketPreview } from "@/features/home/TicketPreview";
 import { planPrice, planUnit } from "@/features/home/plans";
@@ -164,6 +165,9 @@ export default function Page() {
         <Suspense fallback={null}>
           <Plans />
         </Suspense>
+        <Suspense fallback={null}>
+          <CustomOfferBanner />
+        </Suspense>
       </section>
     </main>
   );
@@ -171,8 +175,10 @@ export default function Page() {
 
 /**
  * Formules organisateur, telles que réglées par l'administrateur (module M12).
- * Premium est mise en évidence. Sans réponse de l'API, la grille est simplement absente.
+ * L'Abonnement est mis en avant (« Recommandé »). Sans réponse de l'API, la grille est absente.
  */
+const RECOMMENDED = "SUBSCRIPTION";
+
 async function Plans() {
   let plans: Plan[] = [];
   try {
@@ -187,8 +193,13 @@ async function Plans() {
       {plans.map((p) => (
         <div
           key={p.code}
-          className={`flex flex-col gap-2 rounded-xl p-7 ${p.code === "PREMIUM" ? "border-2 border-brand" : "border border-line"}`}
+          className={`relative flex flex-col gap-2 rounded-xl p-7 ${p.code === RECOMMENDED ? "border-2 border-brand shadow-lg" : "border border-line"}`}
         >
+          {p.code === RECOMMENDED ? (
+            <span className="on-brand absolute -top-3 left-6 rounded-full bg-brand px-3 py-0.5 text-xs font-bold uppercase tracking-wide">
+              Recommandé
+            </span>
+          ) : null}
           <h3 className="text-lg font-semibold">{p.name}</h3>
           <p className="font-heading text-3xl font-bold leading-tight">{planPrice(p)}</p>
           <p className="text-sm text-muted">{planUnit(p)}</p>

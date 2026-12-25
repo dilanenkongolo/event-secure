@@ -7,4 +7,7 @@ return [
 
     // Indicatif pays ajouté aux numéros locaux (commençant par 0) pour le lien wa.me
     'country_code' => env('CONTACT_COUNTRY_CODE', '243'),
+
+    // Adresse e-mail publique du projet (bouton « Écrire un e-mail »). Vide : bouton masqué.
+    'email' => env('CONTACT_EMAIL'),
 ];

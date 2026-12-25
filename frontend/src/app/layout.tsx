@@ -3,6 +3,7 @@ import { IBM_Plex_Mono, IBM_Plex_Sans, Inter } from "next/font/google";
 import { SiteFooter } from "@/components/layout/SiteFooter";
 import { SiteHeader } from "@/components/layout/SiteHeader";
 import { AuthProvider } from "@/features/auth/AuthProvider";
+import { ContactFloat } from "@/features/contact/ContactFloat";
 import "./globals.css";
 
 /** Texte courant */
@@ -44,6 +45,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
           <SiteHeader />
           <div className="flex flex-1 flex-col">{children}</div>
           <SiteFooter />
+          <ContactFloat />
         </AuthProvider>
       </body>
     </html>
