@@ -35,6 +35,9 @@ return [
     // Page du frontend où l'agrégateur renvoie le client ; {order} est remplacé par l'uuid
     'return_url' => env('PAYMENT_RETURN_URL', rtrim((string) env('FRONTEND_URL', 'http://localhost'), '/').'/commandes/{order}?retour=1'),
 
+    // Retour après le paiement d'un frais de formule (Premium, abonnement) ; {payment} est remplacé par l'uuid
+    'charge_return_url' => env('PAYMENT_CHARGE_RETURN_URL', rtrim((string) env('FRONTEND_URL', 'http://localhost'), '/').'/organizer?paiement_frais={payment}'),
+
     // Conversion d'une commande en USD vers la devise débitée (CDF)
     'conversion' => [
         // Au-delà, le taux est jugé périmé : les paiements à convertir sont refusés jusqu'à sa mise à jour

@@ -10,8 +10,10 @@ use App\Models\PaymentEvent;
 use App\Models\PaymentMethod;
 use App\Models\User;
 use App\Notifications\PaymentRefunded;
+use App\Services\Billing\PlanChargePaymentService;
 use App\Services\Billing\PlanService;
 use App\Services\Order\OrderService;
+use App\Services\Payment\Data\CheckoutRequest;
 use App\Services\Payment\Data\GatewayStatus;
 use App\Services\Payment\Exceptions\GatewayException;
 use App\Services\Ticket\TicketIssuer;
@@ -40,6 +42,7 @@ class PaymentService
         private readonly TicketIssuer $tickets,
         private readonly CurrencyConverter $converter,
         private readonly PlanService $plans,
+        private readonly PlanChargePaymentService $chargePayments,
     ) {}
 
     /**
@@ -115,8 +118,21 @@ class PaymentService
         }
 
         // Appel réseau hors transaction : aucun verrou n'est tenu pendant l'attente de l'agrégateur
+        $buyer = $order->user;
         try {
-            $initiated = $gateway->initiate($payment, $order);
+            $initiated = $gateway->initiate(new CheckoutRequest(
+                transactionId: $payment->transaction_id,
+                amount: $payment->amount,
+                currency: $payment->currency,
+                description: 'Commande '.$order->reference,
+                returnUrl: str_replace('{order}', $order->uuid, (string) config('payments.return_url')),
+                channel: $method->channel,
+                reference: $order->reference,
+                customerId: $buyer->uuid,
+                customerName: $buyer->name,
+                customerEmail: $buyer->email,
+                customerPhone: $buyer->phone,
+            ));
         } catch (GatewayException $e) {
             Log::error('Initialisation de paiement échouée', ['payment' => $payment->uuid, 'error' => $e->getMessage()]);
             $payment->forceFill(['status' => PaymentStatus::Failed, 'gateway_status' => 'INIT_ERROR'])->save();
@@ -159,14 +175,21 @@ class PaymentService
             ->where('transaction_id', $verified->transactionId)
             ->first();
 
+        // Pas une commande : peut-être un frais de formule (transaction EVF…)
+        $chargePayment = $payment === null && $verified->transactionId !== null
+            ? $this->chargePayments->findByTransaction($gatewayName, $verified->transactionId)
+            : null;
+
         $result = match (true) {
             ! $verified->signatureValid => 'invalid_signature',
-            $payment === null => 'unknown_transaction',
-            default => $this->refresh($payment),
+            $payment !== null => $this->refresh($payment),
+            $chargePayment !== null => $this->chargePayments->refresh($chargePayment),
+            default => 'unknown_transaction',
         };
 
         $event->forceFill([
             'payment_id' => $payment?->id,
+            'plan_charge_payment_id' => $chargePayment?->id,
             'processed_at' => now(),
             'processing_result' => $result,
         ])->save();
@@ -186,7 +209,7 @@ class PaymentService
         }
 
         try {
-            $status = $this->gateways->get($payment->gateway)->fetchStatus($payment);
+            $status = $this->gateways->get($payment->gateway)->fetchStatus($payment->transaction_id);
         } catch (GatewayException $e) {
             Log::warning('Vérification de paiement impossible', ['payment' => $payment->uuid, 'error' => $e->getMessage()]);
             $payment->forceFill(['last_checked_at' => now()])->save();
@@ -281,7 +304,7 @@ class PaymentService
             }
 
             $payment->forceFill([
-                'payer_phone_masked' => $this->maskPhone($status->payerPhone),
+                'payer_phone_masked' => self::maskPhone($status->payerPhone),
                 'operator_reference' => $status->operatorReference !== null ? Str::limit($status->operatorReference, 100, '') : null,
             ]);
 
@@ -334,7 +357,8 @@ class PaymentService
         return $existing;
     }
 
-    private function maskPhone(?string $phone): ?string
+    /** Numéro du payeur masqué : seuls l'indicatif et les deux derniers chiffres restent. */
+    public static function maskPhone(?string $phone): ?string
     {
         $digits = preg_replace('/\D/', '', (string) $phone);
         if ($digits === null || strlen($digits) < 6) {

@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Notifications\EventReminder;
 use App\Notifications\TicketsIssued;
+use App\Services\Billing\PlanChargePaymentService;
 use App\Services\Billing\PlanService;
 use App\Services\Order\OrderService;
 use App\Services\Payment\ExchangeRateService;
@@ -33,8 +34,9 @@ Artisan::command('orders:expire', function (OrderService $orders) {
     $this->info($orders->expireDue().' commande(s) expirée(s), places libérées.');
 })->purpose('Expire les commandes non payées dans les délais et libère leurs places');
 
-Artisan::command('payments:poll', function (PaymentService $payments) {
+Artisan::command('payments:poll', function (PaymentService $payments, PlanChargePaymentService $chargePayments) {
     $this->info($payments->pollPending().' paiement(s) revérifié(s) auprès de l’agrégateur.');
+    $this->info($chargePayments->pollPending().' paiement(s) de frais de formule revérifié(s).');
 })->purpose('Revérifie les paiements en attente dont la notification n’est pas arrivée');
 
 Schedule::command('orders:expire')->everyMinute()->withoutOverlapping();

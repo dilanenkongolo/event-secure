@@ -2,8 +2,8 @@
 
 namespace App\Services\Payment\Contracts;
 
-use App\Models\Order;
 use App\Models\Payment;
+use App\Services\Payment\Data\CheckoutRequest;
 use App\Services\Payment\Data\GatewayStatus;
 use App\Services\Payment\Data\InitiatedPayment;
 use App\Services\Payment\Data\VerifiedNotification;
@@ -23,7 +23,7 @@ interface PaymentGatewayInterface
      *
      * @throws GatewayException
      */
-    public function initiate(Payment $payment, Order $order): InitiatedPayment;
+    public function initiate(CheckoutRequest $request): InitiatedPayment;
 
     /**
      * Authentifie une notification entrante. Ne dit jamais si le paiement a réussi :
@@ -36,7 +36,7 @@ interface PaymentGatewayInterface
      *
      * @throws GatewayException
      */
-    public function fetchStatus(Payment $payment): GatewayStatus;
+    public function fetchStatus(string $transactionId): GatewayStatus;
 
     /**
      * Rembourse un paiement encaissé.

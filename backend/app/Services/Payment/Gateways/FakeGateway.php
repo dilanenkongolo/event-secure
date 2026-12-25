@@ -3,9 +3,10 @@
 namespace App\Services\Payment\Gateways;
 
 use App\Enums\PaymentStatus;
-use App\Models\Order;
 use App\Models\Payment;
+use App\Models\PlanChargePayment;
 use App\Services\Payment\Contracts\PaymentGatewayInterface;
+use App\Services\Payment\Data\CheckoutRequest;
 use App\Services\Payment\Data\GatewayStatus;
 use App\Services\Payment\Data\InitiatedPayment;
 use App\Services\Payment\Data\VerifiedNotification;
@@ -28,9 +29,9 @@ class FakeGateway implements PaymentGatewayInterface
         return 'fake';
     }
 
-    public function initiate(Payment $payment, Order $order): InitiatedPayment
+    public function initiate(CheckoutRequest $request): InitiatedPayment
     {
-        return new InitiatedPayment($this->checkoutUrl.'?transaction='.urlencode($payment->transaction_id));
+        return new InitiatedPayment($this->checkoutUrl.'?transaction='.urlencode($request->transactionId));
     }
 
     public function verifyNotification(Request $request): VerifiedNotification
@@ -46,10 +47,10 @@ class FakeGateway implements PaymentGatewayInterface
         return new VerifiedNotification(hash_equals(self::sign($transactionId), $signature), $transactionId);
     }
 
-    public function fetchStatus(Payment $payment): GatewayStatus
+    public function fetchStatus(string $transactionId): GatewayStatus
     {
         /** @var array{status: string, amount: int, currency: string}|null $state */
-        $state = Cache::get(self::CACHE_PREFIX.$payment->transaction_id);
+        $state = Cache::get(self::CACHE_PREFIX.$transactionId);
 
         return match ($state['status'] ?? null) {
             'ACCEPTED' => new GatewayStatus(
@@ -58,7 +59,7 @@ class FakeGateway implements PaymentGatewayInterface
                 amount: $state['amount'],
                 currency: $state['currency'],
                 payerPhone: '+243990000000',
-                operatorReference: 'FAKE-'.substr($payment->transaction_id, -8),
+                operatorReference: 'FAKE-'.substr($transactionId, -8),
             ),
             'REFUSED' => new GatewayStatus(PaymentStatus::Failed, 'REFUSED'),
             default => GatewayStatus::pending('WAITING_FOR_CUSTOMER'),
@@ -74,7 +75,7 @@ class FakeGateway implements PaymentGatewayInterface
      * Simule la décision du client sur la page de paiement.
      * Montant et devise modifiables pour tester les litiges.
      */
-    public function simulate(Payment $payment, bool $accepted, ?int $amount = null, ?string $currency = null): void
+    public function simulate(Payment|PlanChargePayment $payment, bool $accepted, ?int $amount = null, ?string $currency = null): void
     {
         Cache::put(self::CACHE_PREFIX.$payment->transaction_id, [
             'status' => $accepted ? 'ACCEPTED' : 'REFUSED',

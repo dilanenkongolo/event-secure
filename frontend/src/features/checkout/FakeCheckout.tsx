@@ -6,12 +6,14 @@ import { Alert } from "@/components/ui/Alert";
 import { buttonPrimary, buttonSecondary } from "@/components/ui/styles";
 import { useSignedIn } from "@/features/checkout/useSignedIn";
 import { api } from "@/lib/api-client";
-import { formatMoney } from "@/lib/format";
+import { formatMoney, safeInternalPath } from "@/lib/format";
 import type { Currency } from "@/types/api";
 
 type Session = {
   transaction: string;
-  order: string;
+  /** Commande de billets, ou null pour un frais de formule (Premium, abonnement). */
+  order: string | null;
+  return_path: string;
   reference: string;
   method: string;
   amount: number;
@@ -46,11 +48,11 @@ export function FakeCheckout() {
     setBusy(true);
     setError(null);
     try {
-      const { data } = await api<{ data: { order: string } }>(`/dev/fake-gateway/${transaction}`, {
+      const { data } = await api<{ data: { order: string | null; return_path: string } }>(`/dev/fake-gateway/${transaction}`, {
         method: "POST",
         body: { outcome },
       });
-      router.push(`/commandes/${data.order}?retour=1`);
+      router.push(safeInternalPath(data.return_path, data.order ? `/commandes/${data.order}?retour=1` : "/organizer"));
     } catch (e) {
       setError(e instanceof Error ? e.message : "Échec de la simulation.");
       setBusy(false);

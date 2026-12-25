@@ -26,7 +26,10 @@ export default function Page() {
         <Suspense fallback={<div className="h-48 animate-pulse rounded-2xl bg-soft" />}>
           <OrganizerEventList />
         </Suspense>
-        <BillingCard />
+        {/* Retour de la page de paiement d'un frais (useSearchParams) */}
+        <Suspense fallback={null}>
+          <BillingCard />
+        </Suspense>
         <CustomContractCard />
       </RequireOrganizer>
     </main>

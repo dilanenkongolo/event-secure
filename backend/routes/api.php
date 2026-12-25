@@ -117,6 +117,8 @@ Route::prefix('organizer')
         // Formule : abonnement, frais Premium à payer (M12)
         Route::get('billing', [BillingController::class, 'show']);
         Route::post('billing/subscription', [BillingController::class, 'subscribe']);
+        Route::post('billing/charges/{charge}/payments', [BillingController::class, 'pay'])->middleware('throttle:payments');
+        Route::get('billing/payments/{chargePayment}', [BillingController::class, 'payment']);
         Route::post('events/{event}/publish', [OrganizerEventController::class, 'publish']);
         Route::post('events/{event}/cancel', [OrganizerEventController::class, 'cancel']);
 

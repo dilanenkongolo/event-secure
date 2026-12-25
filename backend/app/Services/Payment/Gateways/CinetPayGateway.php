@@ -3,10 +3,9 @@
 namespace App\Services\Payment\Gateways;
 
 use App\Enums\PaymentStatus;
-use App\Models\Order;
 use App\Models\Payment;
-use App\Models\PaymentMethod;
 use App\Services\Payment\Contracts\PaymentGatewayInterface;
+use App\Services\Payment\Data\CheckoutRequest;
 use App\Services\Payment\Data\GatewayStatus;
 use App\Services\Payment\Data\InitiatedPayment;
 use App\Services\Payment\Data\VerifiedNotification;
@@ -43,7 +42,7 @@ class CinetPayGateway implements PaymentGatewayInterface
 
     /**
      * @param  array{base_url: string, api_key: ?string, site_id: ?string, secret_key: ?string, timeout: int}  $config
-     * @param  array{notify_url: string, return_url: string}  $urls
+     * @param  array{notify_url: string}  $urls
      */
     public function __construct(
         private readonly array $config,
@@ -55,28 +54,26 @@ class CinetPayGateway implements PaymentGatewayInterface
         return 'cinetpay';
     }
 
-    public function initiate(Payment $payment, Order $order): InitiatedPayment
+    public function initiate(CheckoutRequest $request): InitiatedPayment
     {
-        $method = PaymentMethod::query()->where('code', $payment->method_code)->firstOrFail();
-        $user = $order->user;
-        [$firstName, $lastName] = $this->splitName($user->name);
+        [$firstName, $lastName] = $this->splitName($request->customerName);
 
         $body = [
             ...$this->credentials(),
-            'transaction_id' => $payment->transaction_id,
-            'amount' => $this->toMajorUnits($payment->amount),
-            'currency' => $payment->currency->value,
-            'description' => 'Commande '.$order->reference,
+            'transaction_id' => $request->transactionId,
+            'amount' => $this->toMajorUnits($request->amount),
+            'currency' => $request->currency->value,
+            'description' => Str::limit($request->description, 100, ''),
             'notify_url' => $this->urls['notify_url'],
-            'return_url' => str_replace('{order}', $order->uuid, $this->urls['return_url']),
-            'channels' => $method->channel,
+            'return_url' => $request->returnUrl,
+            'channels' => $request->channel,
             'lang' => 'fr',
-            'metadata' => $order->reference,
-            'customer_id' => $user->uuid,
+            'metadata' => $request->reference,
+            'customer_id' => $request->customerId,
             'customer_name' => $firstName,
             'customer_surname' => $lastName,
-            'customer_email' => $user->email,
-            'customer_phone_number' => $user->phone ?? '',
+            'customer_email' => $request->customerEmail,
+            'customer_phone_number' => $request->customerPhone ?? '',
             // Champs exigés par CinetPay pour le paiement par carte
             'customer_address' => 'Kinshasa',
             'customer_city' => 'Kinshasa',
@@ -122,11 +119,11 @@ class CinetPayGateway implements PaymentGatewayInterface
         return new VerifiedNotification($valid, $transactionId);
     }
 
-    public function fetchStatus(Payment $payment): GatewayStatus
+    public function fetchStatus(string $transactionId): GatewayStatus
     {
         $response = $this->post('/v2/payment/check', [
             ...$this->credentials(),
-            'transaction_id' => $payment->transaction_id,
+            'transaction_id' => $transactionId,
         ]);
 
         $code = (string) data_get($response, 'code');

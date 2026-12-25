@@ -44,7 +44,6 @@ class GatewayRegistry
         return $this->resolved[$name] ??= match ($name) {
             'cinetpay' => new CinetPayGateway(config('payments.gateways.cinetpay'), [
                 'notify_url' => config('payments.notify_url') ?: url('/api/v1/webhooks/cinetpay'),
-                'return_url' => (string) config('payments.return_url'),
             ]),
             'fake' => new FakeGateway((string) config('payments.gateways.fake.checkout_url')),
         };
