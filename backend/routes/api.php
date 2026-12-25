@@ -3,6 +3,8 @@
 use App\Enums\Role;
 use App\Http\Controllers\Api\V1\Admin\ExchangeRateController;
 use App\Http\Controllers\Api\V1\Admin\PaymentController as AdminPaymentController;
+use App\Http\Controllers\Api\V1\Admin\PlanChargeController as AdminPlanChargeController;
+use App\Http\Controllers\Api\V1\Admin\PlanController as AdminPlanController;
 use App\Http\Controllers\Api\V1\Admin\TicketController as AdminTicketController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\MfaController;
@@ -11,11 +13,13 @@ use App\Http\Controllers\Api\V1\Controller\AccessController;
 use App\Http\Controllers\Api\V1\Dev\FakeGatewayController;
 use App\Http\Controllers\Api\V1\NotificationController;
 use App\Http\Controllers\Api\V1\OrderController;
+use App\Http\Controllers\Api\V1\Organizer\BillingController;
 use App\Http\Controllers\Api\V1\Organizer\ControllerAssignmentController;
 use App\Http\Controllers\Api\V1\Organizer\EventController as OrganizerEventController;
 use App\Http\Controllers\Api\V1\Organizer\TicketTypeController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\Public\EventController as PublicEventController;
+use App\Http\Controllers\Api\V1\Public\PlanController;
 use App\Http\Controllers\Api\V1\Public\ReferenceController;
 use App\Http\Controllers\Api\V1\TicketController;
 use App\Http\Controllers\Api\V1\Webhooks\PaymentWebhookController;
@@ -60,6 +64,7 @@ Route::middleware('throttle:api')->group(function () {
     Route::get('venues', [ReferenceController::class, 'venues']);
     Route::get('event-categories', [ReferenceController::class, 'categories']);
     Route::get('payment-methods', [PaymentController::class, 'methods']);
+    Route::get('plans', [PlanController::class, 'index']);
 });
 
 // ---------- Commandes et paiements (M5, M6) ----------
@@ -108,6 +113,10 @@ Route::prefix('organizer')
     ->middleware(['auth:sanctum', 'active', 'role:'.Role::Organizer->value, 'mfa', 'throttle:api'])
     ->group(function () {
         Route::apiResource('events', OrganizerEventController::class);
+
+        // Formule : abonnement, frais Premium à payer (M12)
+        Route::get('billing', [BillingController::class, 'show']);
+        Route::post('billing/subscription', [BillingController::class, 'subscribe']);
         Route::post('events/{event}/publish', [OrganizerEventController::class, 'publish']);
         Route::post('events/{event}/cancel', [OrganizerEventController::class, 'cancel']);
 
@@ -138,6 +147,13 @@ Route::prefix('admin')
     ->group(function () {
         Route::post('payments/{payment}/refund', [AdminPaymentController::class, 'refund']);
         Route::post('tickets/{ticket}/reissue', [AdminTicketController::class, 'reissue']);
+
+        // Formules et frais des organisateurs (M12)
+        Route::get('plans', [AdminPlanController::class, 'index']);
+        Route::patch('plans/{plan}', [AdminPlanController::class, 'update']);
+        Route::get('plan-charges', [AdminPlanChargeController::class, 'index']);
+        Route::post('plan-charges/{charge}/mark-paid', [AdminPlanChargeController::class, 'markPaid']);
+        Route::post('plan-charges/{charge}/cancel', [AdminPlanChargeController::class, 'cancel']);
 
         // Taux de change USD → CDF des paiements convertis
         Route::get('exchange-rates', [ExchangeRateController::class, 'index']);

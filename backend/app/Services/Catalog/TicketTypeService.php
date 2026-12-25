@@ -5,6 +5,7 @@ namespace App\Services\Catalog;
 use App\Enums\EventStatus;
 use App\Models\Event;
 use App\Models\TicketType;
+use App\Services\Billing\PlanService;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -18,6 +19,8 @@ use Illuminate\Validation\ValidationException;
  */
 class TicketTypeService
 {
+    public function __construct(private readonly PlanService $plans) {}
+
     /**
      * @param  array<string, mixed>  $data
      */
@@ -26,6 +29,9 @@ class TicketTypeService
         $data['max_per_order'] ??= min(10, (int) $data['quantity_total']);
 
         $this->assertSaleWindow($data['sale_starts_at'] ?? null, $data['sale_ends_at'] ?? null);
+
+        // Plafond de billets de la formule (Découverte)
+        $this->plans->assertTicketLimit($event->plan, $this->plans->ticketTotal($event) + (int) $data['quantity_total']);
 
         return $event->ticketTypes()->create($data);
     }
@@ -65,6 +71,9 @@ class TicketTypeService
             if ($errors !== []) {
                 throw ValidationException::withMessages($errors);
             }
+
+            $event = $locked->event;
+            $this->plans->assertTicketLimit($event->plan, $this->plans->ticketTotal($event, $locked->id) + $total);
 
             $this->assertSaleWindow(
                 array_key_exists('sale_starts_at', $data) ? $data['sale_starts_at'] : $locked->sale_starts_at,

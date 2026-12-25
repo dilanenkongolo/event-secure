@@ -3,8 +3,10 @@
 namespace App\Http\Requests\Organizer;
 
 use App\Models\Event;
+use App\Models\Plan;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 
 class StoreEventRequest extends FormRequest
 {
@@ -36,6 +38,7 @@ class StoreEventRequest extends FormRequest
             'starts_at' => ['required', 'date', 'after:now'],
             'ends_at' => ['required', 'date', 'after:starts_at'],
             'doors_open_at' => ['nullable', 'date', 'before_or_equal:starts_at', 'after:now'],
+            'plan' => ['sometimes', 'string', Rule::in([Plan::DISCOVERY, Plan::STANDARD, Plan::PREMIUM, Plan::SUBSCRIPTION])],
         ];
     }
 }

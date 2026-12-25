@@ -3,9 +3,11 @@
 namespace App\Http\Requests\Organizer;
 
 use App\Models\Event;
+use App\Models\Plan;
 use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\Validator;
 
 class UpdateEventRequest extends FormRequest
@@ -41,6 +43,7 @@ class UpdateEventRequest extends FormRequest
             'starts_at' => ['sometimes', 'required', 'date', 'after:now'],
             'ends_at' => ['sometimes', 'required', 'date'],
             'doors_open_at' => ['sometimes', 'nullable', 'date'],
+            'plan' => ['sometimes', 'string', Rule::in([Plan::DISCOVERY, Plan::STANDARD, Plan::PREMIUM, Plan::SUBSCRIPTION])],
         ];
     }
 

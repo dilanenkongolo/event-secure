@@ -16,7 +16,7 @@ use Illuminate\Support\Facades\Gate;
 
 class EventController extends Controller
 {
-    private const RELATIONS = ['venue', 'category', 'ticketTypes'];
+    private const RELATIONS = ['venue', 'category', 'ticketTypes', 'plan', 'planCharge'];
 
     public function __construct(private readonly EventService $events) {}
 

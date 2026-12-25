@@ -7,6 +7,7 @@ use App\Enums\PaymentStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\PaymentMethodResource;
 use App\Http\Resources\PaymentResource;
+use App\Models\Event;
 use App\Models\Order;
 use App\Models\Payment;
 use App\Models\PaymentMethod;
@@ -36,7 +37,12 @@ class PaymentController extends Controller
         $data = $request->validate([
             'currency' => ['required', Rule::enum(Currency::class)],
             'amount' => ['sometimes', 'integer', 'min:1', 'max:100000000000'],
+            'event' => ['sometimes', 'uuid'],
         ]);
+
+        // Formule Découverte : seuls les moyens Mobile Money sont proposés
+        $mobileOnly = isset($data['event'])
+            && (bool) Event::query()->where('uuid', $data['event'])->with('plan')->first()?->plan->mobile_money_only;
 
         $currency = Currency::from($data['currency']);
         $gateway = $gateways->default()->name();
@@ -44,6 +50,7 @@ class PaymentController extends Controller
         $methods = PaymentMethod::query()->where('is_active', true)->orderBy('sort_order')->get()
             ->each(fn (PaymentMethod $m) => $m->setAttribute('charge_currency', $converter->chargeCurrency($m, $currency, $gateway)?->value))
             ->filter(fn (PaymentMethod $m) => $m->getAttribute('charge_currency') !== null)
+            ->filter(fn (PaymentMethod $m) => ! $mobileOnly || $m->channel === PaymentMethod::CHANNEL_MOBILE_MONEY)
             ->values();
 
         $converted = $methods->first(fn (PaymentMethod $m) => $m->getAttribute('charge_currency') !== $currency->value);

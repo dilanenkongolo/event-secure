@@ -28,6 +28,8 @@ class EventController extends Controller
             'per_page' => ['sometimes', 'integer', 'min:1', 'max:50'],
             // a_venir (défaut) : en cours ou à venir ; passes : terminés, du plus récent au plus ancien
             'periode' => ['sometimes', 'nullable', 'in:a_venir,passes'],
+            // Événements mis à la une (formules Premium et Abonnement)
+            'a_la_une' => ['sometimes', 'boolean'],
         ]);
 
         $past = ($filters['periode'] ?? null) === 'passes';
@@ -39,6 +41,7 @@ class EventController extends Controller
                 fn (Builder $q) => $q->publiclyVisible()->where('ends_at', '>', now()),
             )
             ->with(['venue', 'category', 'organizer', 'ticketTypes'])
+            ->when((bool) ($filters['a_la_une'] ?? false), fn (Builder $q) => $q->featured())
             ->when($filters['q'] ?? null, fn (Builder $q, string $term) => $q->where(
                 'title', 'ilike', '%'.addcslashes($term, '%_\\').'%'
             ))

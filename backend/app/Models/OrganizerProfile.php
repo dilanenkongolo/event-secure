@@ -46,6 +46,18 @@ class OrganizerProfile extends Model
         return $this->belongsTo(User::class);
     }
 
+    /** @return HasMany<PlanCharge, $this> */
+    public function planCharges(): HasMany
+    {
+        return $this->hasMany(PlanCharge::class, 'organizer_id');
+    }
+
+    /** Mois d'abonnement payé en cours, s'il y en a un. */
+    public function activeSubscription(): ?PlanCharge
+    {
+        return $this->planCharges()->activeSubscription()->orderByDesc('period_ends_at')->first();
+    }
+
     /** @return HasMany<Event, $this> */
     public function events(): HasMany
     {

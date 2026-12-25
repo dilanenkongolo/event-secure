@@ -6,6 +6,7 @@ use App\Enums\EventStatus;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\OrganizerProfile;
+use App\Models\Plan;
 use App\Models\Venue;
 use Illuminate\Database\Eloquent\Factories\Factory;
 
@@ -31,6 +32,8 @@ class EventFactory extends Factory
             'ends_at' => $startsAt->addHours(4),
             'doors_open_at' => $startsAt->subHour(),
             'status' => EventStatus::Draft,
+            // Offres créées par la migration : Standard par défaut
+            'plan_id' => fn () => Plan::byCode(Plan::STANDARD)->id,
         ];
     }
 

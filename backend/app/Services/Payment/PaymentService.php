@@ -10,6 +10,7 @@ use App\Models\PaymentEvent;
 use App\Models\PaymentMethod;
 use App\Models\User;
 use App\Notifications\PaymentRefunded;
+use App\Services\Billing\PlanService;
 use App\Services\Order\OrderService;
 use App\Services\Payment\Data\GatewayStatus;
 use App\Services\Payment\Exceptions\GatewayException;
@@ -38,6 +39,7 @@ class PaymentService
         private readonly OrderService $orders,
         private readonly TicketIssuer $tickets,
         private readonly CurrencyConverter $converter,
+        private readonly PlanService $plans,
     ) {}
 
     /**
@@ -60,6 +62,11 @@ class PaymentService
             throw ValidationException::withMessages([
                 'method' => 'Ce moyen de paiement n’est pas disponible pour une commande en '.$order->currency->value.'.',
             ]);
+        }
+
+        // Formule Découverte : Mobile Money uniquement
+        if (! $this->plans->allowsChannel($order->event, $method->channel)) {
+            throw ValidationException::withMessages(['method' => 'Cet événement n’accepte que le paiement par Mobile Money.']);
         }
 
         try {
@@ -297,6 +304,9 @@ class PaymentService
             }
 
             $payment->forceFill(['status' => PaymentStatus::Succeeded, 'paid_at' => now()])->save();
+
+            // Commission EVENT SECURE et part de l'organisateur, figées avec la confirmation
+            $this->plans->recordSplit($payment, $order->event);
 
             return ['succeeded', $payment];
         });

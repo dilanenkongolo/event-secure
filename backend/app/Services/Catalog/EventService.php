@@ -7,7 +7,9 @@ use App\Jobs\NotifyEventCancellation;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\OrganizerProfile;
+use App\Models\Plan;
 use App\Models\Venue;
+use App\Services\Billing\PlanService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 
@@ -16,17 +18,28 @@ use Illuminate\Validation\ValidationException;
  */
 class EventService
 {
+    public function __construct(private readonly PlanService $plans) {}
+
     /**
      * @param  array<string, mixed>  $data  données validées (venue = uuid, category = slug)
      */
     public function create(OrganizerProfile $organizer, array $data): Event
     {
-        $event = new Event($this->mapReferences($data));
-        $event->organizer()->associate($organizer);
-        $event->status = EventStatus::Draft;
-        $event->save();
+        $planCode = $data['plan'] ?? Plan::STANDARD;
+        unset($data['plan']);
 
-        return $event;
+        return DB::transaction(function () use ($organizer, $data, $planCode) {
+            $event = new Event($this->mapReferences($data));
+            $event->organizer()->associate($organizer);
+            $event->status = EventStatus::Draft;
+            $event->plan()->associate(Plan::byCode(Plan::STANDARD));
+            $event->save();
+
+            // Formule choisie (Premium : frais à payer avant publication)
+            $this->plans->assign($event, $planCode);
+
+            return $event;
+        });
     }
 
     /**
@@ -34,9 +47,18 @@ class EventService
      */
     public function update(Event $event, array $data): Event
     {
-        $event->fill($this->mapReferences($data))->save();
+        $planCode = $data['plan'] ?? null;
+        unset($data['plan']);
 
-        return $event;
+        return DB::transaction(function () use ($event, $data, $planCode) {
+            $event->fill($this->mapReferences($data))->save();
+
+            if ($planCode !== null) {
+                $this->plans->assign($event, $planCode);
+            }
+
+            return $event;
+        });
     }
 
     public function publish(Event $event): Event
@@ -56,6 +78,10 @@ class EventService
             if (! $locked->ticketTypes()->exists()) {
                 throw ValidationException::withMessages(['ticket_types' => 'Créez au moins un type de billet avant de publier.']);
             }
+
+            // Conditions de la formule (frais payé, abonnement actif, limites), puis mise à la une
+            $this->plans->assertPublishable($locked);
+            $this->plans->applyOnPublish($locked);
 
             $locked->status = EventStatus::Published;
             $locked->published_at = now();

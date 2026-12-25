@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\Event;
+use App\Models\Plan;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -33,6 +34,7 @@ class EventResource extends JsonResource
             'status' => $this->status->value,
             'phase' => $this->phase(),
             'sales_open' => $this->salesOpen(),
+            'is_featured' => $this->isFeatured(),
             'starts_at' => $this->starts_at->toIso8601String(),
             'ends_at' => $this->ends_at->toIso8601String(),
             'doors_open_at' => $this->doors_open_at?->toIso8601String(),
@@ -59,6 +61,19 @@ class EventResource extends JsonResource
                 'cancelled_at' => $this->cancelled_at?->toIso8601String(),
                 'created_at' => $this->created_at?->toIso8601String(),
                 'updated_at' => $this->updated_at?->toIso8601String(),
+                'featured_until' => $this->featured_until?->toIso8601String(),
+                'plan' => $this->whenLoaded('plan', fn () => [
+                    'code' => $this->plan->code,
+                    'name' => $this->plan->name,
+                    // Commission figée à la publication ; avant, celle de l'offre actuelle
+                    'commission_label' => Plan::percent($this->commission_bps ?? $this->plan->commission_bps),
+                ]),
+                'plan_charge' => $this->whenLoaded('planCharge', fn () => $this->planCharge === null ? null : [
+                    'uuid' => $this->planCharge->uuid,
+                    'status' => $this->planCharge->status,
+                    'amount' => $this->planCharge->amount,
+                    'currency' => $this->planCharge->currency->value,
+                ]),
             ]),
         ];
     }

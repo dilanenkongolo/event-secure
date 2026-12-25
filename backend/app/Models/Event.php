@@ -12,10 +12,11 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Database\Eloquent\SoftDeletes;
 
 #[Fillable(['venue_id', 'category_id', 'title', 'description', 'starts_at', 'ends_at', 'doors_open_at'])]
-#[Hidden(['id', 'organizer_id', 'venue_id', 'category_id'])]
+#[Hidden(['id', 'organizer_id', 'venue_id', 'category_id', 'plan_id'])]
 class Event extends Model
 {
     /** @use HasFactory<EventFactory> */
@@ -46,6 +47,8 @@ class Event extends Model
             'doors_open_at' => 'immutable_datetime',
             'published_at' => 'immutable_datetime',
             'cancelled_at' => 'immutable_datetime',
+            'commission_bps' => 'integer',
+            'featured_until' => 'immutable_datetime',
         ];
     }
 
@@ -65,6 +68,22 @@ class Event extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(EventCategory::class, 'category_id');
+    }
+
+    /** @return BelongsTo<Plan, $this> */
+    public function plan(): BelongsTo
+    {
+        return $this->belongsTo(Plan::class);
+    }
+
+    /**
+     * Frais Premium en cours (en attente ou payé) de l'événement.
+     *
+     * @return HasOne<PlanCharge, $this>
+     */
+    public function planCharge(): HasOne
+    {
+        return $this->hasOne(PlanCharge::class)->where('status', '<>', PlanCharge::CANCELLED);
     }
 
     /** @return HasMany<TicketType, $this> */
@@ -103,6 +122,22 @@ class Event extends Model
             $this->starts_at->isPast() => 'ONGOING',
             default => 'UPCOMING',
         };
+    }
+
+    /** « À la une » : mis en avant sur l'accueil jusqu'à featured_until (Premium, Abonnement). */
+    public function isFeatured(): bool
+    {
+        return $this->featured_until !== null
+            && $this->featured_until->isFuture()
+            && $this->status === EventStatus::Published;
+    }
+
+    /**
+     * @param  Builder<Event>  $query
+     */
+    public function scopeFeatured(Builder $query): void
+    {
+        $query->where('featured_until', '>', now());
     }
 
     public function isOwnedBy(User $user): bool

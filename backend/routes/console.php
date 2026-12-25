@@ -9,6 +9,7 @@ use App\Models\Order;
 use App\Models\User;
 use App\Notifications\EventReminder;
 use App\Notifications\TicketsIssued;
+use App\Services\Billing\PlanService;
 use App\Services\Order\OrderService;
 use App\Services\Payment\ExchangeRateService;
 use App\Services\Payment\PaymentService;
@@ -141,3 +142,17 @@ Artisan::command('events:mark-ended', function () {
 })->purpose('Passe au statut ENDED les événements terminés');
 
 Schedule::command('events:mark-ended')->everyFiveMinutes()->withoutOverlapping();
+
+// ---------- Formules (M12) ----------
+
+Artisan::command('plans:expire-subscriptions', function (PlanService $plans) {
+    // Abonnement échu : ses événements quittent la une (la commission Standard s'applique à leurs ventes)
+    $count = $plans->expireSubscriptions();
+
+    if ($count > 0) {
+        Log::info('plans.subscriptions_expired', ['events' => $count]);
+    }
+    $this->info("{$count} événement(s) retiré(s) de la une.");
+})->purpose('Retire de la une les événements des abonnements échus');
+
+Schedule::command('plans:expire-subscriptions')->everyFifteenMinutes()->withoutOverlapping();

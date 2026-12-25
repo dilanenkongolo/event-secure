@@ -10,6 +10,8 @@ use App\Models\ControllerAssignment;
 use App\Models\Event;
 use App\Models\EventCategory;
 use App\Models\OrganizerProfile;
+use App\Models\Plan;
+use App\Models\PlanCharge;
 use App\Models\User;
 use App\Models\Venue;
 use Illuminate\Database\Seeder;
@@ -96,6 +98,8 @@ class DemoSeeder extends Seeder
                 'description' => 'Paiement mobile, fraude et protection des données : retours d\'expérience.',
                 'venue' => 'Salle de conférences de Gombe', 'category' => 'conference',
                 'starts_at' => $day(14, 9), 'hours' => 8, 'status' => EventStatus::Published,
+                // Formule Premium payée : à la une pendant 7 jours
+                'plan' => Plan::PREMIUM,
                 'types' => [
                     ['Standard', 25_00, Currency::USD, 400, 5],
                     ['Étudiant', 10_00, Currency::USD, 150, 1],
@@ -133,8 +137,16 @@ class DemoSeeder extends Seeder
         ];
 
         foreach ($catalog as $data) {
+            $plan = Plan::byCode($data['plan'] ?? Plan::STANDARD);
+            $published = in_array($data['status'], [EventStatus::Published, EventStatus::Ended], true);
+
             $event = Event::query()->firstOrNew(['title' => $data['title'], 'organizer_id' => $organizer->id]);
             $event->forceFill([
+                'plan_id' => $plan->id,
+                'commission_bps' => $published ? $plan->commission_bps : null,
+                'featured_until' => $published && $plan->featured === Plan::FEATURED_DAYS && $data['status'] === EventStatus::Published
+                    ? now()->addDays($plan->featured_days)
+                    : null,
                 'venue_id' => $venue($data['venue']),
                 'category_id' => $category($data['category']),
                 'description' => $data['description'],
@@ -153,6 +165,19 @@ class DemoSeeder extends Seeder
                     'max_per_order' => $maxPerOrder,
                     'sale_ends_at' => $event->ends_at,
                 ]);
+            }
+
+            if ($plan->billing === Plan::BILLING_PER_EVENT) {
+                PlanCharge::query()->firstOrNew(['event_id' => $event->id])->forceFill([
+                    'organizer_id' => $organizer->id,
+                    'plan_id' => $plan->id,
+                    'kind' => PlanCharge::KIND_PER_EVENT,
+                    'amount' => $plan->fee_amount,
+                    'currency' => $plan->fee_currency,
+                    'status' => PlanCharge::PAID,
+                    'paid_at' => now(),
+                    'payment_reference' => 'DEMO',
+                ])->save();
             }
         }
     }
