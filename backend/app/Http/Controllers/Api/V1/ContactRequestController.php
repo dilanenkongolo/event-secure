@@ -23,6 +23,11 @@ class ContactRequestController extends Controller
     {
         $number = preg_replace('/\D/', '', (string) config('contact.whatsapp_number'));
 
+        // Format local (0971…) : wa.me exige l'indicatif pays, le 0 est remplacé par 243
+        if (str_starts_with($number, '0')) {
+            $number = config('contact.country_code').substr($number, 1);
+        }
+
         return response()->json(['data' => [
             'whatsapp' => $number !== '' ? $number : null,
         ]]);

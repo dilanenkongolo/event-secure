@@ -29,6 +29,10 @@ class ContactRequestTest extends TestCase
 
         config(['contact.whatsapp_number' => '+243 81 000 0000']);
         $this->getJson('/api/v1/contact/info')->assertOk()->assertJsonPath('data.whatsapp', '243810000000');
+
+        // Format local : le 0 initial est remplacé par l'indicatif pays (wa.me l'exige)
+        config(['contact.whatsapp_number' => '0971 428 243']);
+        $this->getJson('/api/v1/contact/info')->assertOk()->assertJsonPath('data.whatsapp', '243971428243');
     }
 
     public function test_demande_enregistree_et_transmise_aux_administrateurs(): void
