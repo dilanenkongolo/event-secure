@@ -62,6 +62,9 @@ class AppServiceProvider extends ServiceProvider
         // Scan : une porte traite au plus quelques billets par seconde ; au-delà, c'est un script
         RateLimiter::for('scan', fn (Request $request) => Limit::perMinute(120)->by('scan:'.$request->user()?->getAuthIdentifier()));
 
+        // Exports CSV : requêtes lourdes, limitées par compte
+        RateLimiter::for('exports', fn (Request $request) => Limit::perMinute(5)->by('exports:'.$request->user()?->getAuthIdentifier()));
+
         // Formulaire de contact : 5 demandes par heure et par compte (anti-spam)
         RateLimiter::for('contact', fn (Request $request) => Limit::perHour(5)->by('contact:'.$request->user()?->getAuthIdentifier()));
 

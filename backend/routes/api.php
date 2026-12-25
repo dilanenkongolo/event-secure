@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\V1\Admin\ExchangeRateController;
 use App\Http\Controllers\Api\V1\Admin\PaymentController as AdminPaymentController;
 use App\Http\Controllers\Api\V1\Admin\PlanChargeController as AdminPlanChargeController;
 use App\Http\Controllers\Api\V1\Admin\PlanController as AdminPlanController;
+use App\Http\Controllers\Api\V1\Admin\StatsController as AdminStatsController;
 use App\Http\Controllers\Api\V1\Admin\TicketController as AdminTicketController;
 use App\Http\Controllers\Api\V1\Auth\AuthController;
 use App\Http\Controllers\Api\V1\Auth\MfaController;
@@ -16,6 +17,7 @@ use App\Http\Controllers\Api\V1\OrderController;
 use App\Http\Controllers\Api\V1\Organizer\BillingController;
 use App\Http\Controllers\Api\V1\Organizer\ControllerAssignmentController;
 use App\Http\Controllers\Api\V1\Organizer\EventController as OrganizerEventController;
+use App\Http\Controllers\Api\V1\Organizer\EventStatsController;
 use App\Http\Controllers\Api\V1\Organizer\TicketTypeController;
 use App\Http\Controllers\Api\V1\PaymentController;
 use App\Http\Controllers\Api\V1\Public\EventController as PublicEventController;
@@ -127,6 +129,10 @@ Route::prefix('organizer')
         Route::post('events/{event}/controllers', [ControllerAssignmentController::class, 'store']);
         Route::delete('events/{event}/controllers/{agent}', [ControllerAssignmentController::class, 'destroy']);
 
+        // Reporting (M10)
+        Route::get('events/{event}/stats', [EventStatsController::class, 'show']);
+        Route::get('events/{event}/export.csv', [EventStatsController::class, 'export'])->middleware('throttle:exports');
+
         Route::apiResource('events.ticket-types', TicketTypeController::class)
             ->except('show')
             ->parameters(['ticket-types' => 'ticketType'])
@@ -160,4 +166,8 @@ Route::prefix('admin')
         // Taux de change USD → CDF des paiements convertis
         Route::get('exchange-rates', [ExchangeRateController::class, 'index']);
         Route::post('exchange-rates', [ExchangeRateController::class, 'store']);
+
+        // Reporting (M10)
+        Route::get('stats', [AdminStatsController::class, 'show']);
+        Route::get('stats/export.csv', [AdminStatsController::class, 'export'])->middleware('throttle:exports');
     });
