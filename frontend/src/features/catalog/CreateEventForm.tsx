@@ -7,7 +7,8 @@ import { Field } from "@/components/ui/Field";
 import { buttonPrimary, buttonSecondary, inputClass, labelClass } from "@/components/ui/styles";
 import { api, ApiError } from "@/lib/api-client";
 import { localInputToIso, toMinorUnits } from "@/lib/format";
-import type { Currency, EventCategory, EventSummary, Resource, Venue } from "@/types/api";
+import type { Currency, EventCategory, EventSummary, Plan, PlanCode, Resource, Venue } from "@/types/api";
+import { featuredLabel, planPrice, planUnit } from "@/features/home/plans";
 
 type TicketRow = {
   key: number;
@@ -64,6 +65,8 @@ export function CreateEventForm() {
   // Reprise après échec partiel : on ne recrée ni l'événement ni les types déjà enregistrés
   const [createdEvent, setCreatedEvent] = useState<string | null>(null);
   const [createdRows, setCreatedRows] = useState<Set<number>>(new Set());
+  const [plans, setPlans] = useState<Plan[]>([]);
+  const [planCode, setPlanCode] = useState<PlanCode>("STANDARD");
 
   useEffect(() => {
     let cancelled = false;
@@ -77,6 +80,10 @@ export function CreateEventForm() {
         setCategories(c.data);
       })
       .catch(() => !cancelled && setReferenceError(true));
+    // Formules : sans réponse, l'événement est créé en formule Standard
+    api<{ data: Plan[] }>("/plans")
+      .then((r) => !cancelled && setPlans(r.data))
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
@@ -147,6 +154,7 @@ export function CreateEventForm() {
             starts_at: form.get("starts_at") ? localInputToIso(String(form.get("starts_at"))) : null,
             ends_at: form.get("ends_at") ? localInputToIso(String(form.get("ends_at"))) : null,
             doors_open_at: doors ? localInputToIso(doors) : null,
+            plan: planCode,
           },
         });
         uuid = data.uuid;
@@ -190,7 +198,12 @@ export function CreateEventForm() {
       return;
     }
 
-    // 3. Publication (facultative)
+    // 3. Publication (facultative) ; Premium : frais à payer d'abord, l'événement reste en brouillon
+    if (selectedPlan?.billing === "PER_EVENT") {
+      router.push(`/organizer?brouillon=${uuid}&erreur=${encodeURIComponent(`Formule ${selectedPlan.name} : réglez les frais pour pouvoir publier.`)}`);
+      return;
+    }
+
     if (publishNow) {
       try {
         await api(`/organizer/events/${uuid}/publish`, { method: "POST" });
@@ -206,6 +219,7 @@ export function CreateEventForm() {
   }
 
   const err = (name: string) => eventError?.field(name);
+  const selectedPlan = plans.find((p) => p.code === planCode);
   const eventLocked = createdEvent !== null;
 
   if (referenceError) {
@@ -263,6 +277,42 @@ export function CreateEventForm() {
           <Field label="Ouverture des portes" name="doors_open_at" type="datetime-local" error={err("doors_open_at")} hint="Facultatif." />
         </div>
         <p className="text-xs text-muted">Heures saisies dans le fuseau de votre appareil.</p>
+
+        {plans.length > 0 ? (
+          <fieldset className="flex flex-col gap-3">
+            <legend className="mb-2 text-sm font-medium">Formule</legend>
+            <div className="grid gap-3 sm:grid-cols-2">
+              {plans.map((p) => (
+                <label
+                  key={p.code}
+                  className={`flex cursor-pointer flex-col gap-1 rounded-xl border p-4 text-sm ${planCode === p.code ? "border-2 border-brand" : "border-line"}`}
+                >
+                  <span className="flex items-center gap-2 font-semibold">
+                    <input
+                      type="radio"
+                      name="plan"
+                      value={p.code}
+                      checked={planCode === p.code}
+                      onChange={() => setPlanCode(p.code)}
+                      className="accent-brand"
+                    />
+                    {p.name} · {planPrice(p)}
+                  </span>
+                  <span className="text-muted">{planUnit(p)}</span>
+                  {featuredLabel(p) ? <span className="text-brand">{featuredLabel(p)}</span> : null}
+                  {p.max_tickets_per_event ? <span className="text-muted">{p.max_tickets_per_event} billets maximum</span> : null}
+                </label>
+              ))}
+            </div>
+            {err("plan") ? <p className="text-sm text-danger">{err("plan")}</p> : null}
+            {selectedPlan?.billing === "PER_EVENT" ? (
+              <Alert>Les frais de la formule {selectedPlan.name} sont à régler avant la publication : l&apos;événement est d&apos;abord enregistré en brouillon.</Alert>
+            ) : null}
+            {selectedPlan?.billing === "MONTHLY" ? (
+              <Alert>La publication demande un abonnement actif (souscription depuis votre espace organisateur).</Alert>
+            ) : null}
+          </fieldset>
+        ) : null}
       </fieldset>
 
       <fieldset className="flex flex-col gap-4 rounded-2xl border border-line p-5">

@@ -6,7 +6,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Alert } from "@/components/ui/Alert";
 import { buttonPrimary, buttonSecondary } from "@/components/ui/styles";
 import { api, ApiError } from "@/lib/api-client";
-import { formatDateTime } from "@/lib/format";
+import { formatDateTime, formatMoney } from "@/lib/format";
 import type { CursorPage, EventStatus, EventSummary } from "@/types/api";
 
 const STATUS: Record<EventStatus, { label: string; className: string }> = {
@@ -107,6 +107,15 @@ export function OrganizerEventList() {
                     {formatDateTime(event.starts_at)}
                     {event.venue ? ` · ${event.venue.name}` : ""}
                   </span>
+                  {event.plan ? (
+                    <span className="text-xs text-muted">
+                      Formule {event.plan.name} · commission {event.plan.commission_label}
+                      {event.is_featured && event.featured_until ? ` · à la une jusqu’au ${formatDateTime(event.featured_until)}` : ""}
+                      {event.plan_charge?.status === "PENDING"
+                        ? ` · frais de ${formatMoney(event.plan_charge.amount, event.plan_charge.currency)} à régler avant publication`
+                        : ""}
+                    </span>
+                  ) : null}
                 </div>
                 <span className="text-sm text-muted">
                   {sold} / {total} billets vendus

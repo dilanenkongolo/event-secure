@@ -45,12 +45,14 @@ export function OrderDetail({ uuid }: { uuid: string }) {
   const currency = order?.currency;
   const total = order?.total_amount;
   const payable = order?.payable ?? false;
+  const eventUuid = order?.event?.uuid;
 
   useEffect(() => {
     if (!currency || !total || !payable) return;
     let cancelled = false;
+    // L'événement filtre les moyens selon sa formule (Découverte : Mobile Money uniquement)
     api<{ data: PaymentMethod[]; meta: { conversion: PaymentConversion | null } }>(
-      `/payment-methods?currency=${currency}&amount=${total}`,
+      `/payment-methods?currency=${currency}&amount=${total}${eventUuid ? `&event=${eventUuid}` : ""}`,
     )
       .then(({ data, meta }) => {
         if (cancelled) return;
@@ -61,7 +63,7 @@ export function OrderDetail({ uuid }: { uuid: string }) {
     return () => {
       cancelled = true;
     };
-  }, [currency, total, payable]);
+  }, [currency, total, payable, eventUuid]);
 
   useEffect(() => {
     if (!payable) return;

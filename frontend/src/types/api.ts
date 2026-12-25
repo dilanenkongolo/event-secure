@@ -72,8 +72,63 @@ export type EventSummary = {
   organizer?: { company_name: string };
   ticket_types?: TicketType[];
   published_at?: string | null;
-  /** Mis en avant dans « À la une » (formule Premium). Absent tant que l'API ne l'expose pas. */
+  /** Mis en avant dans « À la une » (formules Premium et Abonnement). */
   is_featured?: boolean;
+  /** Vue organisateur : formule de l'événement, frais Premium et fin de la mise à la une. */
+  plan?: { code: PlanCode; name: string; commission_label: string };
+  plan_charge?: { uuid: string; status: PlanChargeStatus; amount: number; currency: Currency } | null;
+  featured_until?: string | null;
+};
+
+// ---------- Formules organisateur (M12) ----------
+
+export type PlanCode = "DISCOVERY" | "STANDARD" | "PREMIUM" | "SUBSCRIPTION";
+
+export type Plan = {
+  code: PlanCode;
+  name: string;
+  tagline: string | null;
+  /** Commission en points de base (500 = 5 %). */
+  commission_bps: number;
+  commission_label: string;
+  /** Frais fixes en unités mineures (20000 = 200 $). */
+  fee_amount: number;
+  fee_currency: Currency;
+  billing: "NONE" | "PER_EVENT" | "MONTHLY";
+  /** DAYS : à la une pendant featured_days jours ; SALE : pendant toute la vente. */
+  featured: "NONE" | "DAYS" | "SALE";
+  featured_days: number | null;
+  max_events: number | null;
+  max_tickets_per_event: number | null;
+  mobile_money_only: boolean;
+  features: string[];
+  is_active: boolean;
+  updated_at: string | null;
+};
+
+export type PlanChargeStatus = "PENDING" | "PAID" | "CANCELLED";
+
+export type PlanCharge = {
+  uuid: string;
+  kind: "PER_EVENT" | "MONTHLY";
+  status: PlanChargeStatus;
+  amount: number;
+  currency: Currency;
+  plan?: { code: PlanCode; name: string };
+  event?: { uuid: string; title: string } | null;
+  period_starts_at: string | null;
+  period_ends_at: string | null;
+  paid_at: string | null;
+  created_at: string | null;
+  /** Vue administrateur. */
+  organizer?: { company_name: string };
+  payment_reference?: string | null;
+  marked_paid_by?: string | null;
+};
+
+export type Billing = {
+  subscription: { period_starts_at: string; active_until: string | null } | null;
+  charges: PlanCharge[];
 };
 
 export type CursorPage<T> = {

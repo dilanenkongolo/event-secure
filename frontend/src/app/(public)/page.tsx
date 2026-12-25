@@ -4,8 +4,9 @@ import { Suspense } from "react";
 import { EventCard } from "@/features/catalog/EventCard";
 import { CreateEventButton } from "@/features/home/CreateEventButton";
 import { TicketPreview } from "@/features/home/TicketPreview";
+import { planPrice, planUnit } from "@/features/home/plans";
 import { fetchPublic } from "@/lib/api-server";
-import type { CursorPage, EventSummary } from "@/types/api";
+import type { CursorPage, EventSummary, Plan } from "@/types/api";
 
 export const metadata: Metadata = { title: "Accueil" };
 
@@ -46,35 +47,6 @@ const STEPS = [
   {
     title: "Présentez votre billet",
     text: "Reçu par e-mail et SMS. À l'entrée, l'agent scanne le QR code et vérifie votre pièce d'identité.",
-  },
-];
-
-/** Formules organisateur, telles que décidées dans le dossier d'architecture (module M12). */
-const PLANS = [
-  {
-    name: "Découverte",
-    price: "0 %",
-    unit: "de commission",
-    features: ["1 seul événement au total", "50 billets maximum", "Paiement Mobile Money"],
-  },
-  {
-    name: "Standard",
-    price: "8 %",
-    unit: "par billet vendu",
-    features: ["Événements illimités", "Tous les moyens de paiement", "Aucun frais fixe"],
-  },
-  {
-    name: "Premium",
-    price: "50 $ + 5 %",
-    unit: "50 $ par événement, 5 % par billet",
-    features: ["Événement mis à la une", "20 invitations", "Rapport avancé"],
-    highlight: true,
-  },
-  {
-    name: "Abonnement",
-    price: "100 $",
-    unit: "par mois",
-    features: ["0 % de commission", "Événements illimités", "Tous les moyens de paiement"],
   },
 ];
 
@@ -189,49 +161,71 @@ export default function Page() {
           Votre part vous est versée au moment même où le client paie. La commission de la plateforme est prélevée
           automatiquement.
         </p>
-        <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {PLANS.map((p) => (
-            <div
-              key={p.name}
-              className={`flex flex-col gap-2 rounded-xl p-7 ${p.highlight ? "border-2 border-brand" : "border border-line"}`}
-            >
-              <h3 className="text-lg font-semibold">{p.name}</h3>
-              <p className="font-heading text-3xl font-bold leading-tight">{p.price}</p>
-              <p className="text-sm text-muted">{p.unit}</p>
-              <ul className="mb-4 mt-2 flex flex-col gap-2 border-t border-line pt-4 text-sm">
-                {p.features.map((f) => (
-                  <li key={f} className="flex items-start gap-2">
-                    <Check className="mt-0.5 size-4 text-brand" />
-                    {f}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
-        </div>
+        <Suspense fallback={null}>
+          <Plans />
+        </Suspense>
       </section>
     </main>
   );
 }
 
 /**
- * « À la une » : les événements mis en avant (formule Premium). Tant qu'aucun ne l'est,
- * ou que l'API n'expose pas encore ce statut, la section présente les prochains événements
- * sans l'étiquette, pour ne jamais annoncer une mise en avant qui n'existe pas.
+ * Formules organisateur, telles que réglées par l'administrateur (module M12).
+ * Premium est mise en évidence. Sans réponse de l'API, la grille est simplement absente.
  */
-async function Featured() {
-  let page: CursorPage<EventSummary> | null = null;
+async function Plans() {
+  let plans: Plan[] = [];
   try {
-    page = await fetchPublic<CursorPage<EventSummary>>("/events?per_page=12");
+    plans = (await fetchPublic<{ data: Plan[] }>("/plans"))?.data ?? [];
   } catch {
     return null;
   }
-  const events = page?.data ?? [];
-  if (events.length === 0) return null;
+  if (plans.length === 0) return null;
 
-  const featured = events.filter((e) => e.is_featured).slice(0, 3);
-  const shown = featured.length > 0 ? featured : events.slice(0, 3);
+  return (
+    <div className="mt-9 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+      {plans.map((p) => (
+        <div
+          key={p.code}
+          className={`flex flex-col gap-2 rounded-xl p-7 ${p.code === "PREMIUM" ? "border-2 border-brand" : "border border-line"}`}
+        >
+          <h3 className="text-lg font-semibold">{p.name}</h3>
+          <p className="font-heading text-3xl font-bold leading-tight">{planPrice(p)}</p>
+          <p className="text-sm text-muted">{planUnit(p)}</p>
+          <ul className="mb-4 mt-2 flex flex-col gap-2 border-t border-line pt-4 text-sm">
+            {p.features.map((f) => (
+              <li key={f} className="flex items-start gap-2">
+                <Check className="mt-0.5 size-4 text-brand" />
+                {f}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+/**
+ * « À la une » : les événements mis en avant (formules Premium et Abonnement). Tant qu'aucun ne l'est,
+ * la section présente les prochains événements sans l'étiquette, pour ne jamais annoncer
+ * une mise en avant qui n'existe pas.
+ */
+async function Featured() {
+  let featured: EventSummary[] = [];
+  let upcoming: EventSummary[] = [];
+  try {
+    featured = (await fetchPublic<CursorPage<EventSummary>>("/events?a_la_une=1&per_page=3"))?.data ?? [];
+    if (featured.length === 0) {
+      upcoming = (await fetchPublic<CursorPage<EventSummary>>("/events?per_page=3"))?.data ?? [];
+    }
+  } catch {
+    return null;
+  }
+
   const isFeatured = featured.length > 0;
+  const shown = isFeatured ? featured : upcoming;
+  if (shown.length === 0) return null;
 
   return (
     <section className="border-b border-line bg-soft">
