@@ -7,6 +7,7 @@ use App\Models\OrganizerProfile;
 use App\Models\User;
 use App\Services\Auth\MfaService;
 use Database\Seeders\RoleSeeder;
+use Illuminate\Filesystem\Filesystem;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Foundation\Testing\TestCase as BaseTestCase;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,9 @@ abstract class TestCase extends BaseTestCase
 
     protected string $seeder = RoleSeeder::class;
 
+    /** Dossier du disque factice de ce processus (jetons et PDF des billets). */
+    private string $fakeDiskRoot;
+
     /**
      * Garde-fou exécuté avant que RefreshDatabase ne vide la base :
      * les tests ne doivent jamais toucher la base de développement.
@@ -38,8 +42,13 @@ abstract class TestCase extends BaseTestCase
     {
         parent::setUp();
 
-        // Billets : jetons et PDF sur un disque factice, clés de signature dans un répertoire temporaire
-        Storage::fake('local');
+        // Billets : jetons et PDF sur un disque factice propre à ce processus. Storage::fake() utilise
+        // un dossier fixe, vidé à chaque test : deux suites lancées en même temps s'effaçaient leurs jetons.
+        $this->fakeDiskRoot = storage_path('framework/testing/disks/local-'.getmypid());
+        (new Filesystem)->cleanDirectory($this->fakeDiskRoot);
+        Storage::set('local', Storage::createLocalDriver(['root' => $this->fakeDiskRoot, 'throw' => false]));
+
+        // Clés de signature dans un répertoire temporaire
         config(['tickets.keys_path' => sys_get_temp_dir().'/event-secure-test-keys/'.getmypid()]);
 
         // Requêtes « venant du frontend » : Sanctum active alors la session (mode SPA)
@@ -48,6 +57,13 @@ abstract class TestCase extends BaseTestCase
             'Referer' => 'http://localhost/',
             'Accept' => 'application/json',
         ]);
+    }
+
+    protected function tearDown(): void
+    {
+        (new Filesystem)->deleteDirectory($this->fakeDiskRoot);
+
+        parent::tearDown();
     }
 
     protected function userWithRole(Role $role, array $attributes = []): User
